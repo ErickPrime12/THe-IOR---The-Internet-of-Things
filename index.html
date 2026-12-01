@@ -212,7 +212,7 @@ const ac=new(window.AudioContext||window.webkitAudioContext)(),N=8192,bl=new Flo
 const sp=ac.createScriptProcessor(1024,0,2);sp.onaudioprocess=ev=>{const L=ev.outputBuffer.getChannelData(0),R=ev.outputBuffer.getChannelData(1);for(let i=0;i<L.length;i++){if(r!=w){L[i]=bl[r];R[i]=br[r];r=(r+1)&(N-1)}else{L[i]=R[i]=0}}};sp.connect(ac.destination);
 const nes=new jsnes.NES({sampleRate:ac.sampleRate,onFrame:fb=>{for(let i=0;i<61440;i++)b32[i]=0xFF000000|fb[i];x.putImageData(img,0,0)},onAudioSample:(l,rr)=>{bl[w]=l;br[w]=rr;w=(w+1)&(N-1)}});
 let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));nes.loadROM(s);o.p2={kind:'nes',label:'NES',ram:{n:10240,read:d=>{try{const m=nes.cpu.mem;for(let i=0;i<2048;i++)d[i]=m[i]|0;for(let i=0;i<8192;i++)d[2048+i]=m[0x6000+i]|0;return true}catch(_){return false}}},map:{U:4,D:5,L:6,R:7,A:0,B:1,E:2,S:3},jump:['A'],hit:['B'],set:(b,v)=>{try{v?nes.buttonDown(2,b):nes.buttonUp(2,b)}catch(_){}}};
-const K={ArrowUp:4,ArrowDown:5,ArrowLeft:6,ArrowRight:7,KeyX:0,KeyZ:1,ShiftRight:2,ShiftLeft:2,Enter:3};
+o.ss={save:()=>new TextEncoder().encode(JSON.stringify(nes.toJSON())),load:b=>nes.fromJSON(JSON.parse(new TextDecoder().decode(b)))};const K={ArrowUp:4,ArrowDown:5,ArrowLeft:6,ArrowRight:7,KeyX:0,KeyZ:1,ShiftRight:2,ShiftLeft:2,Enter:3};
 const kd=ev=>{const b=K[ev.code];if(b!=null){ev.preventDefault();ac.resume?.();nes.buttonDown(1,b)}},ku=ev=>{const b=K[ev.code];if(b!=null){ev.preventDefault();nes.buttonUp(1,b)}};
 addEventListener('keydown',kd);addEventListener('keyup',ku);o.addEventListener('pointerdown',()=>ac.resume?.());ac.resume?.();
 const loop=t=>{if(!run)return;acc=Math.min(acc+(t-last),100);last=t;while(acc>=16.64){nes.frame();acc-=16.64}requestAnimationFrame(loop)};requestAnimationFrame(t=>{last=t;loop(t)});
@@ -236,7 +236,7 @@ const push=()=>{const n=x.md_audio_frames();if(!n||!ac)return;const s=new Int16A
 const pad=()=>{let m=0;for(const p of(navigator.getGamepads?navigator.getGamepads():[])){if(!p)continue;[[0,64],[1,16],[2,32],[3,512],[4,1024],[5,256],[8,2048],[9,128],[12,1],[13,2],[14,4],[15,8]].forEach(([i,b])=>{if(p.buttons[i]&&p.buttons[i].pressed)m|=b});const ax=p.axes[0]||0,ay=p.axes[1]||0;if(ax<-.5)m|=4;if(ax>.5)m|=8;if(ay<-.5)m|=1;if(ay>.5)m|=2;break}return m};
 const kd=ev=>{const b=MDK[ev.code];if(!b)return;ev.preventDefault();ac?.resume?.();held=ev.type=='keydown'?held|b:held&~b};
 addEventListener('keydown',kd);addEventListener('keyup',kd);
-o.p2m=0;o.p2={kind:'md',label:'Genesis',ram:{n:65536,read:d=>{try{d.set(new Uint8Array(x.memory.buffer,x.md_ram(),d.length));return true}catch(_){return false}}},map:{U:1,D:2,L:4,R:8,B:16,C:32,A:64,S:128},jump:['C','B'],hit:['B','A'],set:(b,v)=>{o.p2m=v?(o.p2m|b):(o.p2m&~b)}};const per=1e6/x.md_fps_x1000();const tick=t=>{if(!run)return;acc+=Math.min(t-last,100);last=t;let n=0;while(acc>=per&&n<4){x.md_set_input(0,held|touch|pad());x.md_set_input(1,o.p2m|0);x.md_run_frame();push();acc-=per;n++}if(n)draw();raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick);
+o.ss={save:()=>{const n=x.md_state_size(),p=x.md_state_buffer();x.md_state_save(p);return new Uint8Array(x.memory.buffer,p,n).slice()},load:b=>{const p=x.md_state_buffer();if(b.length!=x.md_state_size())throw new Error('size');new Uint8Array(x.memory.buffer).set(b,p);if(!x.md_state_load(p,b.length))throw new Error('load')}};o.p2m=0;o.p2={kind:'md',label:'Genesis',ram:{n:65536,read:d=>{try{d.set(new Uint8Array(x.memory.buffer,x.md_ram(),d.length));return true}catch(_){return false}}},map:{U:1,D:2,L:4,R:8,B:16,C:32,A:64,S:128},jump:['C','B'],hit:['B','A'],set:(b,v)=>{o.p2m=v?(o.p2m|b):(o.p2m&~b)}};const per=1e6/x.md_fps_x1000();const tick=t=>{if(!run)return;acc+=Math.min(t-last,100);last=t;let n=0;while(acc>=per&&n<4){x.md_set_input(0,held|touch|pad());x.md_set_input(1,o.p2m|0);x.md_run_frame();push();acc-=per;n++}if(n)draw();raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick);
 if(false){const tp=document.createElement('div');tp.style.cssText='position:absolute;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom,0px));display:flex;justify-content:space-between;padding:0 12px;pointer-events:none;z-index:2';const mk=(arr)=>{const d=document.createElement('div');d.style.cssText='display:grid;grid-template-columns:repeat(3,56px);gap:6px;pointer-events:auto';arr.forEach(([l,b])=>{const e=document.createElement('div');if(!l){return d.appendChild(e)}e.textContent=l;e.style.cssText='height:56px;border-radius:50%;background:rgba(255,255,255,.28);color:#fff;display:grid;place-items:center;font-weight:700;user-select:none;touch-action:none';const dn=v=>ev=>{ev.preventDefault();ac?.resume?.();touch=v?touch|b:touch&~b;e.style.background=v?'rgba(255,255,255,.6)':'rgba(255,255,255,.28)'};e.onpointerdown=dn(1);e.onpointerup=e.onpointercancel=e.onpointerleave=dn(0);d.appendChild(e)});return d};
 tp.append(mk([[0],['▲',1],[0],['◀',4],[0],['▶',8],[0],['▼',2],[0]]),mk([['A',64],['B',16],['C',32],[0],['START',128],[0]]));o.style.position='fixed';o.appendChild(tp)}
 c.focus();o.stop=()=>{run=0;cancelAnimationFrame(raf);removeEventListener('keydown',kd);removeEventListener('keyup',kd);try{sp&&sp.disconnect();ac&&ac.close()}catch(e){}}}
@@ -249,7 +249,7 @@ async function playRetro(o,rom,core){const msg=document.createElement('p');msg.s
 try{await loadNG();const u8=rom.data?dataBytes(rom.data):new Uint8Array(await(await getFile(rom)).arrayBuffer());
 const c=document.createElement('canvas');c.style.cssText='flex:1;min-height:0;width:100%;object-fit:contain;image-rendering:pixelated;background:#000;outline:0';o.appendChild(c);
 const ng=await Nostalgist.launch({element:c,core,rom:new File([u8],rom.rom||'game.bin'),retroarchConfig:{video_smooth:false,audio_latency:64}});o.p2={kind:'retro',label:({gambatte:'Game Boy',mgba:'Game Boy Advance',snes9x:'SNES',picodrive:'Sega 32X',mednafen_pce_fast:'PC Engine',stella2014:'Atari 2600',prosystem:'Atari 7800',fceumm:'NES',genesis_plus_gx:'Sega'})[core]||core,no2p:/^(gambatte|mgba)$/.test(core),map:{U:'up',D:'down',L:'left',R:'right',A:'a',B:'b',X:'x',Y:'y',E:'select',S:'start'},jump:['B','A'],hit:['Y','X'],...(({stella2014:{jump:['B'],hit:['B']},prosystem:{jump:['B'],hit:['A']},mednafen_pce_fast:{jump:['B','A'],hit:['A','B']}})[core]||{}),set:(b,v)=>{try{const r=v?ng.pressDown({button:b,player:2}):ng.pressUp({button:b,player:2});r&&r.catch&&r.catch(()=>{})}catch(_){}}};
-try{const rr=probeRam(ng);if(rr)o.p2.ram=rr}catch(_){}
+try{const rr=probeRam(ng);if(rr)o.p2.ram=rr}catch(_){}o.ss={save:async()=>new Uint8Array(await(await ng.saveState()).state.arrayBuffer()),load:async b=>{await ng.loadState(new Blob([b]))}};
 msg.remove();o.stop=()=>{try{ng.exit()}catch(x){}};}
 catch(x){msg.innerHTML='⚠️ No se pudo cargar el núcleo '+e(core)+'.<br><small>Esta versión publicada bloquea la descarga del emulador. Descarga el archivo .html y ábrelo con doble clic en tu PC (con internet, sin servidor): ahí sí funciona. Detalle: '+e(x&&x.message||x)+'</small>'}}
 function vWalls(){return `<div class="panel"><h2>${t('walls')}</h2>${me?`<label>${t('title')}<input id="wt" maxlength="40"></label><label>${t('wup')}<input type="file" id="wf" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"></label><button class="btn go" data-a="upwall">${t('publish')}</button> `:`<p>${t('needlogin')}</p>`}<button class="btn" data-a="wreset">${t('wreset')}</button></div>${walls.length?`<div class="grid">${walls.map(w=>`<div class="card"><img style="aspect-ratio:16/9;object-fit:cover" alt="${e(w.title)}" src="${e(w.url)}"><b>${e(w.title)}</b><span class="pill">${av(w.by)} ${nm(w.by)}</span><div class="row"><button class="btn go" data-a="usewall" data-id="${e(w.id)}">${t('wapply')}</button>${(isAdmin()||(me&&w.byE==me.email))?`<button class="btn bad" data-a="delwall" data-id="${e(w.id)}">${t('del')}</button>`:''}</div></div>`).join('')}</div>`:`<p>${t('empty')}</p>`}`}
@@ -352,7 +352,7 @@ const set=m=>{if(m==mode)return;mode=m;pad.style.display=m=='touch'?'flex':'none
 const det=()=>[...(navigator.getGamepads?navigator.getGamepads():[])].some(Boolean)?'pad':(matchMedia('(pointer:coarse)').matches||'ontouchstart'in window?'touch':'pc');set(det());
 o.addEventListener('pointerdown',ev=>{if(ev.pointerType=='touch')set('touch')},true);
 const gp=()=>{if(!o.isConnected){removeEventListener('gamepadconnected',gp);removeEventListener('gamepaddisconnected',gp);return}set(det())};addEventListener('gamepadconnected',gp);addEventListener('gamepaddisconnected',gp)}
-async function openGame(id){let g=[{id:'snake',title:'Snake Aero',html:SNAKE,by:'IOR Team'},...games].find(x=>x.id==id);if(!g)return;if(g.web||g.jar)return openPkg(g);let rom=null;try{if(g.rom){rom=g;const em=(isNes(g)||RC(g.sys))?null:games.find(x=>x.emu&&(!x.sys||!g.sys||x.sys.toLowerCase().includes(g.sys.toLowerCase().split(' ')[0])));if(em&&(g.data||g.fname))g=Object.assign({},em,{title:rom.title})}if(!g.rom&&!g.html&&g.fname){const b=await getFile(g);g=Object.assign({},g,{html:await b.text()})}}catch(x){return toast('Demasiado grande para abrir en el navegador')}closeGame();document.body.style.overflow='hidden';const o=document.createElement('div');o.id='ov';const fix='<meta name=viewport content="width=device-width,initial-scale=1"><style>html,body{margin:0;width:100%;height:100%;display:grid;place-items:center;background:#000;overflow:hidden;touch-action:none}canvas,iframe,img,video{max-width:100%;max-height:100%}</style><script>addEventListener("keydown",function(e){if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].indexOf(e.key)>-1)e.preventDefault()},{passive:false});addEventListener("load",function(){focus()});addEventListener("pointerdown",function(){focus()});addEventListener("message",function(m){var d=m.data;if(!d||!d.ior)return;var ev=new KeyboardEvent(d.dn?"keydown":"keyup",{key:d.key,code:d.code,bubbles:true,cancelable:true});try{Object.defineProperty(ev,"keyCode",{get:function(){return d.kc}});Object.defineProperty(ev,"which",{get:function(){return d.kc}})}catch(x){}(document.activeElement||document).dispatchEvent(ev)})<\/script>';o.innerHTML=`<div class="bar"><button class="btn" id="ovx">✕</button><b>${e(g.title)}</b><span style="flex:1"></span><button class="btn" id="ovf">⛶</button></div>`+(g.rom?`<p style="color:#fff;padding:1rem">${(g.data||g.fname)?t('noemu'):t('rom')}<br>${e(g.rom)}</p>`:`<iframe tabindex="0" sandbox="allow-scripts allow-pointer-lock" allow="fullscreen;gamepad;autoplay" srcdoc="${e(fix+g.html)}"></iframe>`);document.body.appendChild(o);autoPad(o);const f=o.querySelector('iframe');const foc=()=>{if(f){f.focus();try{f.contentWindow.focus()}catch(x){}}};if(f){f.onload=()=>{foc();if(rom)(async()=>{let buf;if(rom.data){const b=atob(rom.data.split(',')[1]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);buf=u.buffer}else buf=await(await getFile(rom)).arrayBuffer();f.contentWindow.postMessage({ior:'rom',name:rom.rom,sys:rom.sys,data:buf},'*',[buf])})().catch(()=>toast('ROM demasiado grande'))};o.addEventListener('pointerdown',foc);foc()}document.getElementById('ovx').onclick=closeGame;document.getElementById('ovf').onclick=()=>{(f||o).requestFullscreen?.().catch(()=>{});foc()};ovKey=ev=>{if(ev.key=='Escape'&&!document.fullscreenElement)closeGame()};addEventListener('keydown',ovKey,true);o.scrollIntoView();if(rom){o.romName=rom.rom||'';o.romSys=rom.sys||''}if(rom&&isNes(rom)){o.querySelector('p')?.remove();toast('⏳ NES');try{await playNES(o,rom.data?dataBytes(rom.data):new Uint8Array(await(await getFile(rom)).arrayBuffer()));nesPad(o)}catch(x){console.warn('jsnes',x);try{o.stop&&o.stop()}catch(_){}o.querySelector('canvas')?.remove();toast('NES: probando núcleo alternativo…');await playRetro(o,rom,'fceumm')}}else if(rom&&RC(rom.sys)){o.querySelector('p')?.remove();if(isMD(rom.sys)){try{await playMD(o,rom)}catch(x){console.warn('mdcore',x);toast('mdcore: '+(x&&x.message||x));await playRetro(o,rom,'genesis_plus_gx')}}else await playRetro(o,rom,RC(rom.sys))}}
+async function openGame(id){let g=[{id:'snake',title:'Snake Aero',html:SNAKE,by:'IOR Team'},...games].find(x=>x.id==id);if(!g)return;if(g.web||g.jar)return openPkg(g);let rom=null;try{if(g.rom){rom=g;const em=(isNes(g)||RC(g.sys))?null:games.find(x=>x.emu&&(!x.sys||!g.sys||x.sys.toLowerCase().includes(g.sys.toLowerCase().split(' ')[0])));if(em&&(g.data||g.fname))g=Object.assign({},em,{title:rom.title})}if(!g.rom&&!g.html&&g.fname){const b=await getFile(g);g=Object.assign({},g,{html:await b.text()})}}catch(x){return toast('Demasiado grande para abrir en el navegador')}closeGame();document.body.style.overflow='hidden';const o=document.createElement('div');o.id='ov';const fix=window.__V3IF+'<meta name=viewport content="width=device-width,initial-scale=1"><style>html,body{margin:0;width:100%;height:100%;display:grid;place-items:center;background:#000;overflow:hidden;touch-action:none}canvas,iframe,img,video{max-width:100%;max-height:100%}</style><script>addEventListener("keydown",function(e){if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].indexOf(e.key)>-1)e.preventDefault()},{passive:false});addEventListener("load",function(){focus()});addEventListener("pointerdown",function(){focus()});addEventListener("message",function(m){var d=m.data;if(!d||!d.ior)return;var ev=new KeyboardEvent(d.dn?"keydown":"keyup",{key:d.key,code:d.code,bubbles:true,cancelable:true});try{Object.defineProperty(ev,"keyCode",{get:function(){return d.kc}});Object.defineProperty(ev,"which",{get:function(){return d.kc}})}catch(x){}(document.activeElement||document).dispatchEvent(ev)})<\/script>';o.innerHTML=`<div class="bar"><button class="btn" id="ovx">✕</button><b>${e(g.title)}</b><span style="flex:1"></span><button class="btn" id="ovf">⛶</button></div>`+(g.rom?`<p style="color:#fff;padding:1rem">${(g.data||g.fname)?t('noemu'):t('rom')}<br>${e(g.rom)}</p>`:`<iframe tabindex="0" sandbox="allow-scripts allow-pointer-lock" allow="fullscreen;gamepad;autoplay" srcdoc="${e(fix+g.html)}"></iframe>`);document.body.appendChild(o);autoPad(o);const f=o.querySelector('iframe');const foc=()=>{if(f){f.focus();try{f.contentWindow.focus()}catch(x){}}};if(f){f.onload=()=>{foc();if(rom)(async()=>{let buf;if(rom.data){const b=atob(rom.data.split(',')[1]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);buf=u.buffer}else buf=await(await getFile(rom)).arrayBuffer();f.contentWindow.postMessage({ior:'rom',name:rom.rom,sys:rom.sys,data:buf},'*',[buf])})().catch(()=>toast('ROM demasiado grande'))};o.addEventListener('pointerdown',foc);foc()}document.getElementById('ovx').onclick=closeGame;document.getElementById('ovf').onclick=()=>{(f||o).requestFullscreen?.().catch(()=>{});foc()};ovKey=ev=>{if(ev.key=='Escape'&&!document.fullscreenElement)closeGame()};addEventListener('keydown',ovKey,true);o.scrollIntoView();if(rom){o.romName=rom.rom||'';o.romSys=rom.sys||''}if(rom&&isNes(rom)){o.querySelector('p')?.remove();toast('⏳ NES');try{await playNES(o,rom.data?dataBytes(rom.data):new Uint8Array(await(await getFile(rom)).arrayBuffer()));nesPad(o)}catch(x){console.warn('jsnes',x);try{o.stop&&o.stop()}catch(_){}o.querySelector('canvas')?.remove();toast('NES: probando núcleo alternativo…');await playRetro(o,rom,'fceumm')}}else if(rom&&RC(rom.sys)){o.querySelector('p')?.remove();if(isMD(rom.sys)){try{await playMD(o,rom)}catch(x){console.warn('mdcore',x);toast('mdcore: '+(x&&x.message||x));await playRetro(o,rom,'genesis_plus_gx')}}else await playRetro(o,rom,RC(rom.sys))}}
 document.addEventListener('click',async ev=>{const el=ev.target.closest('[data-a],[data-t]');if(!el)return;if(el.tagName=='A')ev.preventDefault();if(el.dataset.t)return go(el.dataset.t);const a=el.dataset.a,id=+el.dataset.id||el.dataset.id;
 if(a=='back'){S.play=null;S.thread=null;render()}
 else if(a=='play'){const gx=games.find(x=>x.id==id);if(gx&&gx.ext&&!gx.fname&&!gx.rom&&!gx.html)openExt(gx,gx.ext);else openGame(id)}
@@ -1784,5 +1784,174 @@ try{DB.collection(YC).onSnapshot(s=>{YR=s.docs.map(d=>{const x=d.data();return{i
 try{push('videos')}catch(_){}setInterval(()=>{try{ySync()}catch(_){}},8000)});
 setTimeout(()=>popRefresh(),5000);setInterval(()=>popRefresh(),30*6e4);
 }catch(x){console.warn('ior-v2',x)}})();
+</script>
+<script id="ior-v3">
+window.__V3IF="<script>(function(){var AC=[],oc=AudioNode.prototype.connect;AudioNode.prototype.connect=function(d){var r=oc.apply(this,arguments);try{if(typeof AudioDestinationNode!=\"undefined\"&&d instanceof AudioDestinationNode){var cx=this.context;if(!cx.__r){cx.__r=cx.createMediaStreamDestination();AC.push(cx)}oc.call(this,cx.__r)}}catch(x){}return r};var mr=null;\naddEventListener(\"message\",function(m){var d=m.data;if(!d||!d.v3)return;\nif(d.v3==\"stop\"){try{mr&&mr.state!=\"inactive\"&&mr.stop()}catch(x){}return}\nif(d.v3!=\"start\")return;\nvar cs=[].slice.call(document.querySelectorAll(\"canvas\")).sort(function(a,b){return b.width*b.height-a.width*a.height})[0];\nif(!cs||!cs.captureStream||!window.MediaRecorder){parent.postMessage({v3r:\"nocanvas\"},\"*\");return}\nvar st=cs.captureStream(30),mx=null;\ntry{var live=AC.filter(function(c){return c.state!=\"closed\"});if(live.length){mx=new AudioContext();var ds=mx.createMediaStreamDestination();live.forEach(function(c){try{mx.createMediaStreamSource(c.__r.stream).connect(ds)}catch(x){}});if(mx.resume)mx.resume();ds.stream.getAudioTracks().forEach(function(t){st.addTrack(t)})}}catch(x){}\nvar ms=[\"video/webm;codecs=vp9,opus\",\"video/webm;codecs=vp8,opus\",\"video/webm\",\"video/mp4;codecs=avc1.42E01E,mp4a.40.2\",\"video/mp4\"].filter(function(t){return MediaRecorder.isTypeSupported(t)})[0]||\"\";\ntry{mr=new MediaRecorder(st,ms?{mimeType:ms,videoBitsPerSecond:700000,audioBitsPerSecond:64000}:{videoBitsPerSecond:700000})}catch(x){parent.postMessage({v3r:\"nocanvas\"},\"*\");return}\nmr.ondataavailable=function(e){if(e.data&&e.data.size)parent.postMessage({v3r:\"chunk\",b:e.data},\"*\")};\nmr.onstop=function(){try{mx&&mx.close()}catch(x){}parent.postMessage({v3r:\"mime\",m:ms},\"*\");parent.postMessage({v3r:\"stop\"},\"*\")};\nmr.start(1000);parent.postMessage({v3r:\"started\"},\"*\")})})();<\/script>";
+/* ===== IOR v3: estilo de texto, 3 slots de guardado por usuario, grabación de gameplays ===== */
+(function(){try{
+const ls=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(_){return d}};
+const $=id=>document.getElementById(id);
+const CSS=document.createElement('style');CSS.textContent=`
+#v3st{white-space:nowrap}
+#v3p{position:fixed;top:calc(env(safe-area-inset-top,0px) + 56px);right:10px;z-index:70;width:min(320px,94vw);max-height:80vh;overflow:auto;background:var(--glass2);color:var(--ink);border:1px solid var(--edge);border-radius:18px;padding:.8rem .9rem;box-shadow:var(--shadow);backdrop-filter:blur(14px)}
+#v3p label{display:block;margin:.5rem 0 .15rem;font-size:.85rem;opacity:.9}#v3p select,#v3p input[type=range]{width:100%}
+#v3p input[type=color]{width:44px;height:32px;padding:0;border:1px solid var(--edge);border-radius:8px;background:none;cursor:pointer}
+.v3sw{display:inline-block;width:24px;height:24px;border-radius:50%;border:2px solid var(--edge);cursor:pointer;margin:2px;padding:0}
+.v3m{position:absolute;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.72);padding:12px;overflow:auto}
+.v3b{background:var(--glass2,#fff);color:var(--ink,#000);border:1px solid var(--edge);border-radius:18px;padding:1rem;width:min(520px,96vw);max-height:92%;overflow:auto;box-shadow:var(--shadow);backdrop-filter:blur(14px)}
+.v3b .bar2{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}.v3s{display:flex;gap:.6rem;align-items:center;margin:.5rem 0;padding:.5rem;border:1px solid var(--edge);border-radius:12px}
+.v3s img,.v3s .ph{width:72px;height:54px;object-fit:cover;border-radius:8px;background:#000;flex:none;image-rendering:pixelated}.v3s .in{flex:1;min-width:0;font-size:.85rem}.v3s .row2{display:flex;gap:.3rem;flex-wrap:wrap}
+.v3d{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.75);padding:12px}.v3d video{width:100%;max-height:45vh;background:#000;border-radius:12px}
+.v3d input[type=text]{width:100%;margin:.5rem 0}.v3rec{background:rgba(240,60,60,.55)!important}`;document.head.appendChild(CSS);
+const TX=(es,en,pt)=>({es,en,pt}[(typeof S!='undefined'&&S.lang)||'es']||es);
+
+/* ---------- 1) TIPOGRAFÍAS Y COLORES ---------- */
+const FONTS=['Montserrat','Open Sans','Lato','Nunito','Merriweather','Playfair Display','Lobster','Pacifico','Caveat','Orbitron','Press Start 2P','VT323','Silkscreen','Comic Neue','Oswald','Bangers','Bungee Inline','Limelight','Poiret One','Roboto'];
+const SYS=['Georgia','Courier New','Arial'];
+let ST=ls('ior:style3',{});const loaded=new Set();
+const okC=c=>/^#[0-9a-f]{6}$/i.test(c||''),okF=f=>FONTS.includes(f)||SYS.includes(f);
+function loadFont(f){if(!FONTS.includes(f)||loaded.has(f))return;loaded.add(f);const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+f.replace(/ /g,'+')+'&display=swap';document.head.appendChild(l)}
+const stEl=document.createElement('style');stEl.id='ior-style3';document.head.appendChild(stEl);
+function applyStyle(){let c='';const s=ST;
+if(okC(s.ink))c+=`:root,:root[data-theme="dark"],:root[data-theme="light"]{--ink:${s.ink}!important}`;
+if(okC(s.hc))c+=`h1,h2,h3,.logo,nav button{color:${s.hc}!important}`;
+if(okF(s.bf)){loadFont(s.bf);c+=`body{font-family:'${s.bf}',Roboto,system-ui,sans-serif!important}`}
+if(okF(s.hf)){loadFont(s.hf);c+=`h1,h2,h3,.logo,nav button{font-family:'${s.hf}',Roboto,system-ui,sans-serif!important;-webkit-text-stroke:0!important}`}
+const z=+s.sz;if(z&&z!=100&&z>=70&&z<=160)c+=`html{font-size:${z}%!important}body{font-size:1rem!important}`;
+stEl.textContent=c;try{localStorage.setItem('ior:style3',JSON.stringify(ST))}catch(_){}}
+applyStyle();
+const SWS=['#ffffff','#000000','#ffd23f','#ff5a7a','#6bd94a','#7fe3ff','#c084fc','#ff9f43'];
+function stPanel(){let p=$('v3p');if(p){p.remove();return}p=document.createElement('div');p.id='v3p';
+const opts=(orig,cur)=>`<option value="">${orig}</option>`+[...FONTS,...SYS].filter(f=>f!=(orig.includes('Roboto')?'Roboto':'Poiret One')).map(f=>`<option ${f==cur?'selected':''} style="font-family:'${f}'">${f}</option>`).join('');
+const sw=k=>SWS.map(c=>`<button class="v3sw" data-v3="sw" data-k="${k}" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join('');
+p.innerHTML=`<h3 style="font-size:1.1rem;margin:0 0 .3rem">🎨 ${TX('Texto','Text','Texto')}</h3>
+<label>${TX('Color del texto','Text color','Cor do texto')}</label><div><input type="color" id="v3ink" value="${okC(ST.ink)?ST.ink:'#0b2a4a'}"> ${sw('ink')} <button class="btn" data-v3="clr" data-k="ink">↺</button></div>
+<label>${TX('Color de títulos y menú','Titles & menu color','Cor dos títulos e menu')}</label><div><input type="color" id="v3hc" value="${okC(ST.hc)?ST.hc:'#0b2a4a'}"> ${sw('hc')} <button class="btn" data-v3="clr" data-k="hc">↺</button></div>
+<label>${TX('Tipografía del texto','Body font','Fonte do texto')}</label><select id="v3bf">${opts('Original (Roboto)',ST.bf)}</select>
+<label>${TX('Tipografía de títulos','Titles font','Fonte dos títulos')}</label><select id="v3hf">${opts('Original (Poiret One)',ST.hf)}</select>
+<label>${TX('Tamaño','Size','Tamanho')}: <b id="v3szv">${ST.sz||100}%</b></label><input type="range" id="v3sz" min="80" max="150" step="5" value="${ST.sz||100}">
+<div class="row" style="margin-top:.7rem;display:flex;gap:.4rem"><button class="btn bad" data-v3="rst">${TX('Restaurar original','Restore original','Restaurar original')}</button><button class="btn" data-v3="stx">✕</button></div>`;
+document.body.appendChild(p)}
+const hd=document.querySelector('header');if(hd){const b=document.createElement('button');b.className='btn';b.id='v3st';b.dataset.v3='st';b.textContent='🎨 '+TX('Texto','Text','Texto');hd.appendChild(b)}
+document.addEventListener('input',ev=>{const i=ev.target.id;
+if(i=='v3ink'){ST.ink=ev.target.value;applyStyle()}else if(i=='v3hc'){ST.hc=ev.target.value;applyStyle()}
+else if(i=='v3bf'){ST.bf=ev.target.value;applyStyle()}else if(i=='v3hf'){ST.hf=ev.target.value;applyStyle()}
+else if(i=='v3sz'){ST.sz=+ev.target.value;$('v3szv').textContent=ST.sz+'%';applyStyle()}});
+
+/* ---------- 2) AUDIO TAP + GRABADOR ---------- */
+const ACT=new Set(),_con=AudioNode.prototype.connect;
+AudioNode.prototype.connect=function(d,...r){const res=_con.call(this,d,...r);try{if(typeof AudioDestinationNode!='undefined'&&d instanceof AudioDestinationNode){const cx=this.context;if(!cx.__rec){cx.__rec=cx.createMediaStreamDestination();ACT.add(cx)}_con.call(this,cx.__rec)}}catch(_){}return res};
+let REC=null;const MAXB=3*1024**3;
+const pickMime=()=>['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1','video/mp4'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||'';
+const thumb=root=>{try{const c=root.querySelector('canvas');if(!c)return'';const w=160,h=Math.round(w*c.height/c.width)||120,k=document.createElement('canvas');k.width=w;k.height=h;k.getContext('2d').drawImage(c,0,0,w,h);return k.toDataURL('image/jpeg',.6)}catch(_){return''}};
+function startFrameRec(o,f){const ch=[];let tot=0,mime='';const t0=Date.now(),th=thumb(o);
+const fake={state:'recording',stop(){try{f.contentWindow.postMessage({v3:'stop'},'*')}catch(_){}}};
+REC={mr:fake,o,gid:o.gid,title:o.gtitle||'',th,t0,frame:1};
+const fin=()=>{removeEventListener('message',onm);clearInterval(REC&&REC.iv);const r=REC;REC=null;const b2=document.getElementById('v3rc');if(b2){b2.classList.remove('v3rec');b2.textContent='⏺'}
+const blob=new Blob(ch,{type:(mime||'video/webm').split(';')[0]});if(blob.size<2000)return toast('Grabación vacía');recDialog(blob,r,Math.round((Date.now()-t0)/1e3))};
+const onm=ev=>{if(ev.source!==f.contentWindow)return;const d=ev.data;if(!d||!d.v3r)return;
+if(d.v3r=='chunk'){ch.push(d.b);tot+=d.b.size;if(tot>=MAXB)fake.stop()}
+else if(d.v3r=='mime')mime=d.m||'';
+else if(d.v3r=='stop')fin();
+else if(d.v3r=='nocanvas'){removeEventListener('message',onm);REC=null;startRec(o,1)}
+else if(d.v3r=='started'){const b2=document.getElementById('v3rc');if(b2){b2.classList.add('v3rec');b2.textContent='⏹ 0:00'}toast('⏺ Grabando (máx. 3 GB)')}};
+addEventListener('message',onm);REC.iv=setInterval(()=>{const s=Math.round((Date.now()-t0)/1e3),b2=document.getElementById('v3rc');if(b2)b2.textContent='⏹ '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' · '+fmt(tot)},500);
+try{f.contentWindow.postMessage({v3:'start'},'*')}catch(_){fin()}}
+async function startRec(o,noFrame){if(REC)return;if(!window.MediaRecorder)return toast('Tu navegador no puede grabar video');
+const fr=o.querySelector('iframe');if(!noFrame&&fr&&!o.querySelector('canvas'))return startFrameRec(o,fr);
+let stream,cleanup=()=>{},th=thumb(o);const c=o.querySelector('canvas');
+try{if(c&&c.captureStream){stream=c.captureStream(30);const live=[...ACT].filter(x=>x.state!='closed');if(live.length){const mx=new AudioContext(),ds=mx.createMediaStreamDestination();live.forEach(x=>{try{mx.createMediaStreamSource(x.__rec.stream).connect(ds)}catch(_){}});mx.resume?.();ds.stream.getAudioTracks().forEach(t2=>stream.addTrack(t2));cleanup=()=>{try{mx.close()}catch(_){}}}}
+else{if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia)return toast('Este juego no expone su pantalla y tu navegador no permite grabar pantalla (iPhone/iPad)');stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true,preferCurrentTab:true});cleanup=()=>stream.getTracks().forEach(t2=>t2.stop())}}
+catch(x){return toast('No se pudo iniciar la grabación en este juego/navegador')}
+const mime=pickMime(),ch=[];let tot=0,mr;try{mr=new MediaRecorder(stream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:700000,audioBitsPerSecond:64000})}catch(_){return toast('No se pudo grabar')}
+const t0=Date.now(),btn=o.querySelector('#v3rc');
+REC={mr,o,gid:o.gid,title:o.gtitle||'',th,t0};
+mr.ondataavailable=ev=>{if(ev.data&&ev.data.size){ch.push(ev.data);tot+=ev.data.size;if(tot>=MAXB)stopRec()}};
+mr.onstop=()=>{clearInterval(REC&&REC.iv);const r=REC;REC=null;cleanup();stream.getTracks().forEach(t2=>{try{t2.stop()}catch(_){}});const b2=document.getElementById('v3rc');if(b2){b2.classList.remove('v3rec');b2.textContent='⏺'}
+const blob=new Blob(ch,{type:(mime||'video/webm').split(';')[0]});if(blob.size<2000)return toast('Grabación vacía');recDialog(blob,r,Math.round((Date.now()-t0)/1e3))};
+mr.start(1000);REC.iv=setInterval(()=>{const s=Math.round((Date.now()-t0)/1e3),b2=document.getElementById('v3rc');if(b2)b2.textContent='⏹ '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' · '+fmt(tot)},500);
+if(btn){btn.classList.add('v3rec');btn.textContent='⏹ 0:00'}toast('⏺ Grabando (máx. 3 GB)')}
+function stopRec(){try{REC&&REC.mr.state!='inactive'&&REC.mr.stop()}catch(_){}}
+function recDialog(blob,r,dur){const url=URL.createObjectURL(blob),d=document.createElement('div');d.className='v3d';
+const ext=/mp4/.test(blob.type)?'mp4':'webm';
+d.innerHTML=`<div class="v3b"><h3 style="margin:0 0 .5rem">🎬 ${TX('Tu grabación','Your recording','Sua gravação')} · ${dur}s · ${fmt(blob.size)}</h3><video controls playsinline src="${url}"></video><input type="text" id="v3gt" maxlength="60" value="${e((r.title||'Gameplay')+' – gameplay')}"><div class="bar2"><button class="btn go" data-v3="gpub">📤 ${TX('Publicar en Gameplays','Publish to Gameplays','Publicar em Gameplays')}</button><button class="btn" data-v3="gdl">⬇ ${TX('Descargar','Download','Baixar')}</button><button class="btn bad" data-v3="gno">🗑</button></div></div>`;
+['keydown','keyup'].forEach(k=>d.addEventListener(k,ev=>ev.stopPropagation()));
+d._b=blob;d._r=r;d._u=url;d._x=ext;d._d=dur;document.body.appendChild(d)}
+let gameplays=ls('ior:gameplays',[]),psaves=ls('ior:psaves',[]);
+const dedupe=a=>{const m={};a.forEach(x=>{if(!m[x.id]||(x.at||0)>=(m[x.id].at||0))m[x.id]=x});return Object.values(m).sort(byAt)};
+SH.push('gameplays','psaves');
+GETV.gameplays=()=>gameplays.filter(x=>x.url);GETV.psaves=()=>psaves.filter(x=>x.url);
+SETV.gameplays=v=>gameplays=dedupe(v.concat(gameplays.filter(x=>!x.url)));SETV.psaves=v=>psaves=dedupe(v.concat(psaves.filter(x=>!x.url)));
+(function w(){if(DB){['gameplays','psaves'].forEach(sub)}else setTimeout(w,500)})();
+async function publishGP(d){if(!me)return toast(t('needlogin'));if(banned())return;const ti=($('v3gt').value||'').trim().slice(0,60);if(!ti)return toast(t('title'));if(bad(ti))return toast(t('blocked'));
+const btn=d.querySelector('[data-v3=gpub]');btn.disabled=true;toast('⏳ '+fmt(d._b.size));
+const g={id:'gp'+Date.now(),title:ti,game:d._r.title,gid:d._r.gid,by:me.name,byE:me.email,at:Date.now(),size:d._b.size,mime:d._b.type,dur:d._d,thumb:d._r.th,views:0,likes:[]};
+try{await idbPut(g.id,d._b)}catch(_){btn.disabled=false;return toast('Sin espacio / No space')}
+Object.assign(g,await cloudUp(d._b));gameplays.unshift(g);sv('gameplays',gameplays);
+toast(g.url?'✅ '+t('ok'):'Guardado solo en este dispositivo (la nube admite hasta ~14 MB)');URL.revokeObjectURL(d._u);d.remove();go('gameplays')}
+
+/* ---------- 3) SLOTS DE GUARDADO (3 por juego y usuario) ---------- */
+const cat=(h,u)=>{const o2=new Uint8Array(u.length+1);o2[0]=h;o2.set(u,1);return o2};
+async function gz(u){if(!window.CompressionStream)return cat(0,u);const r=await new Response(new Blob([u]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();return cat(1,new Uint8Array(r))}
+async function ungz(b){const u=new Uint8Array(await b.arrayBuffer()),body=u.subarray(1);if(u[0]==0)return body;return new Uint8Array(await new Response(new Blob([body]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())}
+const mySaves=gid=>me?psaves.filter(x=>x.byE==me.email&&x.gid==gid):[];
+const slotOf=(gid,n)=>mySaves(gid).find(x=>x.slot==n);
+async function doSave(o,n){if(!me)return toast(t('needlogin'));if(!o.ss)return;
+try{const raw=await o.ss.save(),blob=new Blob([await gz(raw)]);const old=slotOf(o.gid,n);if(old&&old.aid&&AS)AS.delete(old.aid).catch(()=>{});
+const rec={id:'sv'+hx(me.email)+'_'+String(o.gid).replace(/[^\w-]/g,'')+'_'+n,by:me.name,byE:me.email,gid:o.gid,gt:o.gtitle||'',slot:n,at:Date.now(),size:blob.size,thumb:thumb(o)};
+await idbPut(rec.id,blob);Object.assign(rec,await cloudUp(blob));psaves=psaves.filter(x=>x.id!=rec.id);psaves.push(rec);sv('psaves',psaves);
+toast(rec.url?'💾 Slot '+n+' ✓ (en tu cuenta)':'💾 Slot '+n+': solo en este dispositivo')}catch(x){console.warn(x);toast('No se pudo guardar la partida')}}
+async function doLoad(o,n){const r=slotOf(o.gid,n);if(!r)return;try{const b=await getFile(r);await o.ss.load(await ungz(b));toast('📂 Slot '+n+' ✓')}catch(x){console.warn(x);toast('No se pudo cargar la partida')}}
+function delSave(gid,n){const r=slotOf(gid,n);if(!r)return;if(r.aid&&AS)AS.delete(r.aid).catch(()=>{});idbDel(r.id).catch(()=>{});psaves=psaves.filter(x=>x.id!=r.id);sv('psaves',psaves)}
+function slotModal(o,start){o.querySelector('.v3m')?.remove();const m=document.createElement('div');m.className='v3m';m._start=start;
+const rows=[1,2,3].map(n=>{const r=me&&slotOf(o.gid,n);return `<div class="v3s">${r&&r.thumb?`<img alt="" src="${e(r.thumb)}">`:'<div class="ph"></div>'}<div class="in"><b>Slot ${n}</b><br>${r?new Date(r.at).toLocaleString()+' · '+fmt(r.size||0):'<small>'+TX('Vacío','Empty','Vazio')+'</small>'}</div><div class="row2">${start?(r?`<button class="btn go" data-v3="ld" data-s="${n}">▶ ${TX('Continuar','Continue','Continuar')}</button>`:''):`<button class="btn go" data-v3="sv" data-s="${n}">💾</button>${r?`<button class="btn" data-v3="ld" data-s="${n}">📂</button><button class="btn bad" data-v3="dl" data-s="${n}">🗑</button>`:''}`}</div></div>`}).join('');
+m.innerHTML=`<div class="v3b"><h3 style="margin:0 0 .3rem">${start?'▶ '+TX('¿Cómo quieres empezar?','How do you want to start?','Como quer começar?'):'💾 '+TX('Puntos de partida','Save points','Pontos de save')}</h3><small>${e(o.gtitle||'')}${me?' · '+e(me.name):''}</small>${me?rows:`<p>${t('needlogin')}</p>`}<div class="bar2" style="margin-top:.5rem">${start?`<button class="btn" data-v3="zero">⏮ ${TX('Empezar desde 0','Start from 0','Começar do 0')}</button>`:`<button class="btn" data-v3="restart">⏮ ${TX('Reiniciar desde 0','Restart from 0','Reiniciar do 0')}</button><button class="btn" data-v3="mx">✕</button>`}</div></div>`;
+['keydown','keyup'].forEach(k=>m.addEventListener(k,ev=>ev.stopPropagation()));o.appendChild(m)}
+
+/* ---------- 4) BOTONES EN EL JUEGO ---------- */
+async function setupOv(id){const o=$('ov');if(!o||o.__v3)return;o.__v3=1;o.gid=id;const g=(games||[]).find(x=>x.id==id);o.gtitle=g?g.title:(o.querySelector('.bar b')||{}).textContent||'';
+const bar=o.querySelector('.bar'),fs=$('ovf');if(!bar)return;
+const mk=(idn,txt,tt)=>{const b=document.createElement('button');b.className='btn';b.id=idn;b.textContent=txt;b.title=tt;bar.insertBefore(b,fs);return b};
+if(o.ss)mk('v3sv','💾','Guardar / cargar');mk('v3rc','⏺','Grabar gameplay');
+if(window.__v3skip==id){window.__v3skip=null}else if(o.ss&&me&&mySaves(id).length)slotModal(o,true)}
+const _og=openGame;openGame=async function(id){await _og.apply(this,arguments);try{await setupOv(id)}catch(x){console.warn(x)}};
+const _cg=closeGame;closeGame=function(){const a=arguments;if(REC&&REC.frame){stopRec();setTimeout(()=>_cg.apply(null,a),700);return}stopRec();return _cg.apply(this,a)};
+
+/* ---------- 5) PESTAÑA GAMEPLAYS ---------- */
+let __gf=0,gpURL=null;
+const gCard=g=>`<div class="card">${g.thumb?`<img class="cov" style="aspect-ratio:16/9;object-fit:cover" alt="" src="${e(g.thumb)}">`:'<div class="cov" style="aspect-ratio:16/9;display:grid;place-items:center;font-size:3rem">🎬</div>'}<b>${e(g.title)}</b><small>🎮 ${e(g.game||'')}<br>${av(g.by)} ${nm(g.by)} · ${g.views||0} 👁 · ❤️ ${(g.likes||[]).length} · ${fmt(g.size||0)}${g.url?'':' · 💾 local'}</small><div class="row"><button class="btn go" data-v3="gopen" data-id="${e(g.id)}">${t('play')}</button>${isAdmin()||(me&&g.byE==me.email)?`<button class="btn bad" data-v3="gdel" data-id="${e(g.id)}">${t('del')}</button>`:''}</div></div>`;
+function vGP(){if(S.gp){const g=gameplays.find(x=>x.id==S.gp);if(!g)return'<div class="panel">—</div>';const lk=me&&(g.likes||[]).includes(me.name);
+return `<div class="panel"><button class="btn" data-t="gameplays">←</button><video id="gpv" class="frame" controls playsinline style="width:100%;max-height:70vh;background:#000;border-radius:12px"></video><h2>${e(g.title)}</h2><div class="row"><span class="pill">🎮 ${e(g.game||'')}</span><span class="pill">${av(g.by)} ${nm(g.by)}</span><span class="pill">${g.views||0} 👁</span><span class="pill">${new Date(g.at).toLocaleDateString()}</span><button class="btn" data-v3="glike" data-id="${e(g.id)}">${lk?'❤️':'🤍'} ${(g.likes||[]).length}</button></div></div>`}
+return `<div class="panel"><h2>🎬 Gameplays</h2><p style="margin:0">${TX('Graba tu partida con el botón ⏺ dentro de cualquier juego de consola y publícala aquí.','Record your run with the ⏺ button inside any console game and publish it here.','Grave sua partida com o botão ⏺ dentro de qualquer jogo de console e publique aqui.')}</p><input id="gpq" type="search" placeholder="🔎" aria-label="Buscar"></div>${gameplays.length?`<div class="grid">${gameplays.map(gCard).join('')}</div>`:`<p>${t('empty')}</p>`}`}
+const _nv=nav;nav=function(){_nv();$('nav').insertAdjacentHTML('beforeend',`<button data-t="gameplays" ${S.tab=='gameplays'?'aria-current="page"':''}>🎬 Gameplays</button>`)};
+const _rn=render;render=function(){if(S.tab=='gameplays'){if(!__gf&&S.gp&&$('gpv'))return;nav();$('app').innerHTML=vGP();const p=$('gpv');
+if(p&&S.gp){const g=gameplays.find(x=>x.id==S.gp);if(g)getFile(g).then(b=>{if(gpURL)URL.revokeObjectURL(gpURL);gpURL=URL.createObjectURL(new Blob([b],{type:g.mime||'video/webm'}));p.src=gpURL}).catch(()=>toast('Video no disponible en este dispositivo'));if(g&&!window.__gvs?.[g.id]){(window.__gvs=window.__gvs||{})[g.id]=1;g.views=(g.views||0)+1;sv('gameplays',gameplays)}}return}_rn()};
+const _g3=go;go=function(k){S.gp=null;__gf=1;_g3(k);__gf=0};
+const R3=()=>{__gf=1;render();__gf=0};
+
+/* ---------- 6) CLICKS ---------- */
+document.addEventListener('click',async ev=>{const el=ev.target.closest('[data-v3]'),o=$('ov');
+if(!el){if(ev.target.id=='v3sv'&&o)slotModal(o,false);else if(ev.target.id=='v3rc'&&o)REC?stopRec():startRec(o);
+const p=$('v3p');if(p&&!p.contains(ev.target)&&ev.target.id!='v3st')p.remove();return}
+const a=el.dataset.v3,s=+el.dataset.s||0,id=el.dataset.id,m=el.closest('.v3m'),d=el.closest('.v3d');
+if(a=='st')return stPanel();if(a=='stx')return $('v3p')?.remove();
+if(a=='sw'){ST[el.dataset.k]=el.dataset.c;applyStyle();const i=$('v3'+el.dataset.k);if(i)i.value=el.dataset.c}
+else if(a=='clr'){delete ST[el.dataset.k];applyStyle()}
+else if(a=='rst'){ST={};applyStyle();$('v3p')?.remove();stPanel()}
+else if(a=='sv'&&o){await doSave(o,s);slotModal(o,false)}
+else if(a=='ld'&&o){const st=m&&m._start;await doLoad(o,s);if(st)m.remove();else slotModal(o,false)}
+else if(a=='dl'&&o){delSave(o.gid,s);slotModal(o,false)}
+else if(a=='zero'||a=='mx'){m&&m.remove()}
+else if(a=='restart'&&o){const gid=o.gid;m&&m.remove();closeGame();setTimeout(()=>{window.__v3skip=gid;openGame(gid)},50)}
+else if(a=='gpub'&&d)publishGP(d);
+else if(a=='gdl'&&d){const x=document.createElement('a');x.href=d._u;x.download='gameplay-'+Date.now()+'.'+d._x;x.click()}
+else if(a=='gno'&&d){URL.revokeObjectURL(d._u);d.remove()}
+else if(a=='gopen'){S.tab='gameplays';S.gp=id;R3()}
+else if(a=='glike'){if(!me)return toast(t('needlogin'));const g=gameplays.find(x=>x.id==id);if(!g)return;g.likes=g.likes||[];const i=g.likes.indexOf(me.name);i<0?g.likes.push(me.name):g.likes.splice(i,1);sv('gameplays',gameplays);R3()}
+else if(a=='gdel'){const g=gameplays.find(x=>x.id==id);if(!g||!(isAdmin()||(me&&g.byE==me.email)))return;if(g.aid&&AS)AS.delete(g.aid).catch(()=>{});idbDel(id).catch(()=>{});gameplays=gameplays.filter(x=>x.id!=id);sv('gameplays',gameplays);S.gp=null;R3()}
+});
+document.addEventListener('input',ev=>{if(ev.target.id=='gpq'){const q=ev.target.value.toLowerCase();document.querySelectorAll('.grid .card').forEach(c=>c.style.display=c.textContent.toLowerCase().includes(q)?'':'none')}});
+}catch(x){console.warn('ior-v3',x)}})();
+
 </script>
 </body></html>
