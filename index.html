@@ -258,7 +258,7 @@ idbGet(key).then(b=>{if(!b)return;prev=b;mk('↩ Recuperar partida',async()=>{co
 const fb=mk('',()=>{try{localStorage.setItem('ior:fast',iorFast()?'0':'1')}catch(_){}label();toast('Se aplica al volver a abrir el juego')}),label=()=>fb.textContent='⚡ Modo rápido: '+(iorFast()?'sí':'no');label();
 const save=async()=>{const g=em();if(!g||busy)return;busy=true;try{const st=g.getState();if(st&&st.length)await idbPut(key,new Blob([st]))}catch(_){}busy=false};
 const iv=setInterval(save,120000),vis=()=>{if(document.hidden)save()},leave=ev=>{ev.preventDefault();ev.returnValue=''};
-let crashed=false;const msg=ev=>{if(crashed||ev.source!==f.contentWindow||!ev.data||!ev.data.iorCrash)return;crashed=true;clearInterval(iv);toast('⚠️ El emulador falló. Reinícialo y usa Recuperar partida');mk('🔄 Reiniciar juego',()=>{const id2=o.gid||id;closeGame();openGame(id2)})};
+let crashed=false;const msg=ev=>{if(crashed||ev.source!==f.contentWindow||!ev.data||!ev.data.iorCrash)return;crashed=true;clearInterval(iv);o.noclean=1;toast('⚠️ El emulador falló. Reinícialo y usa Recuperar partida');mk('🔄 Reiniciar juego',()=>{const id2=o.gid||id;closeGame();openGame(id2)})};
 document.addEventListener('visibilitychange',vis);addEventListener('beforeunload',leave);addEventListener('message',msg);
 const stop=o.stop;o.stop=()=>{clearInterval(iv);document.removeEventListener('visibilitychange',vis);removeEventListener('beforeunload',leave);removeEventListener('message',msg);stop&&stop()}}
 async function playEJS(o,rom,core){o.classList.add('ior-ejs');const sys=core=='n64'?'Nintendo 64':core=='segaSaturn'?'Sega Saturn':'PlayStation';const msg=document.createElement('p');msg.style.cssText='color:#fff;padding:1rem;margin:0';msg.textContent='⏳ '+sys+'…';o.appendChild(msg);
@@ -2422,5 +2422,18 @@ let prev=null,busy=false;idbGet(key).then(b=>{if(!b)return;prev=b;const r=docume
 const save=async()=>{if(busy||!o.isConnected)return;busy=true;try{const st=await o.ss.save();if(st&&st.length)await idbPut(key,new Blob([st]))}catch(_){}busy=false};
 const iv=setInterval(()=>{if(o.isConnected)return save();clearInterval(iv);document.removeEventListener('visibilitychange',vis)},120000),vis=()=>{if(!o.isConnected)return document.removeEventListener('visibilitychange',vis);if(document.hidden)save()};document.addEventListener('visibilitychange',vis)}
 setInterval(()=>{const o=document.getElementById('ov');document.body.classList.toggle('ior-playing',!!o);if(o&&o.ss&&o.gid&&!o.kept&&!o.classList.contains('ior-ejs'))keep(o)},1000)})();
+</script>
+<style>#ov.ior-clean>:not(iframe):not(canvas):not(.ipad):not(#iorhb):not(.go):not(p):not(:has(iframe,canvas,input)),body.ior-clean>:not(#ov):not(.toast):not(.v3d):not(script):not(style){display:none!important}
+#iorhb{position:absolute;right:6px;top:45%;z-index:20;width:38px;height:38px;border-radius:50%;border:1px solid #fff8;background:#0008;color:#fff;font-size:18px;opacity:.55}</style>
+<script>
+// Botón 👁: oculta o muestra todos los menús durante el juego (se recuerda)
+(function(){let hide=false;try{hide=localStorage.getItem('ior:clean')=='1'}catch(_){}
+function apply(){const o=document.getElementById('ov'),on=!!o&&hide&&!o.noclean;document.body.classList.toggle('ior-clean',on);if(!o)return;
+let b=o.querySelector('#iorhb');if(!b){b=document.createElement('button');b.id='iorhb';b.onclick=()=>{o.noclean=0;hide=!hide;try{localStorage.setItem('ior:clean',hide?'1':'0')}catch(_){}apply()};o.appendChild(b)}
+const icon=on?'☰':'👁';if(b.textContent!=icon){b.textContent=icon;b.title=b.ariaLabel=on?'Mostrar menús':'Ocultar menús'}
+o.classList.toggle('ior-clean',on);
+// menú propio de EmulatorJS (dentro del marco)
+try{const d=o.querySelector('iframe').contentDocument;let st=d.getElementById('iorclean');if(!st){st=d.createElement('style');st.id='iorclean';d.head.appendChild(st)}const css=on?'.ejs_menu_bar,.ejs_virtualGamepad_open{display:none!important}':'';if(st.textContent!=css)st.textContent=css}catch(_){}}
+setInterval(apply,500)})();
 </script>
 </body></html>
