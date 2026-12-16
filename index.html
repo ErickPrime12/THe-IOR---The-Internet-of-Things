@@ -261,14 +261,18 @@ const iv=setInterval(save,120000),vis=()=>{if(document.hidden)save()},leave=ev=>
 let crashed=false;const msg=ev=>{if(crashed||ev.source!==f.contentWindow||!ev.data||!ev.data.iorCrash)return;crashed=true;clearInterval(iv);o.noclean=1;toast('⚠️ El emulador falló. Reinícialo y usa Recuperar partida');mk('🔄 Reiniciar juego',()=>{const id2=o.gid||id;closeGame();openGame(id2)})};
 document.addEventListener('visibilitychange',vis);addEventListener('beforeunload',leave);addEventListener('message',msg);
 const stop=o.stop;o.stop=()=>{clearInterval(iv);document.removeEventListener('visibilitychange',vis);removeEventListener('beforeunload',leave);removeEventListener('message',msg);stop&&stop()}}
-async function playEJS(o,rom,core){o.classList.add('ior-ejs');const sys=core=='n64'?'Nintendo 64':core=='segaSaturn'?'Sega Saturn':'PlayStation';const msg=document.createElement('p');msg.style.cssText='color:#fff;padding:1rem;margin:0';msg.textContent='⏳ '+sys+'…';o.appendChild(msg);
+// Ranuras 💾 para EmulatorJS (PS1, Saturn, N64, Dreamcast), igual que en Genesis y NES
+function iorSS(o){const em=()=>{const f=o.querySelector('iframe'),m=f&&f.contentWindow.EJS_emulator;return m&&m.started&&m.gameManager};
+return{save:async()=>{const g=em();if(!g)throw new Error('sin iniciar');const st=g.getState();if(!st||!st.length)throw new Error('sin estado');return new Uint8Array(st)},
+load:async b=>{let g=em();if(!g)toast('Toca Iniciar: la partida se cargará sola');for(let i=0;!g&&i<600&&o.isConnected;i++){await new Promise(r=>setTimeout(r,500));g=em()}if(!g)throw new Error('sin iniciar');g.loadState(b)}}}
+async function playEJS(o,rom,core){o.classList.add('ior-ejs');o.ss=iorSS(o);const sys=core=='n64'?'Nintendo 64':core=='segaSaturn'?'Sega Saturn':'PlayStation';const msg=document.createElement('p');msg.style.cssText='color:#fff;padding:1rem;margin:0';msg.textContent='⏳ '+sys+'…';o.appendChild(msg);
 try{const name=rom.rom||rom.fname||(core=='n64'?'game.z64':'game.iso');window.__n64=new File([rom.data?dataBytes(rom.data):await getFile(rom)],name);
 const f=document.createElement('iframe');f.style.cssText='flex:1;min-height:0;width:100%;border:0;background:#000';f.allow='autoplay; fullscreen; gamepad';f.allowFullscreen=true;
 const D='https://cdn.emulatorjs.org/stable/data/';
 f.srcdoc='<!doctype html><meta charset="utf-8">'+iorHead(core)+'<style>html,body{margin:0;height:100%;background:#000;color:#fff}#g{width:100%;height:100%}</style><div id="g"></div><script>var n=parent.__n64;EJS_player="#g";EJS_core="'+core+'";EJS_gameUrl=new File([n],n.name);EJS_gameName=n.name.replace(/\\.[^.]+$/,"");EJS_pathtodata="'+D+'";<\/script><script src="'+D+'loader.js" onerror="document.body.textContent=\'No se pudo descargar EmulatorJS. Revisa tu conexión.\'"><\/script>';
 o.appendChild(f);msg.remove();o.stop=()=>f.remove();iorKeep(o,f,rom.id)}
 catch(x){msg.textContent='⚠️ No se pudo leer la ROM: '+(x&&x.message||x)}}
-async function playDC(o,rom){o.classList.add('ior-ejs');const box=document.createElement('div');box.style.cssText='color:#fff;padding:1rem;overflow:auto';o.appendChild(box);o.stop=()=>box.remove();
+async function playDC(o,rom){o.classList.add('ior-ejs');o.ss=iorSS(o);const box=document.createElement('div');box.style.cssText='color:#fff;padding:1rem;overflow:auto';o.appendChild(box);o.stop=()=>box.remove();
 const start=async()=>{try{box.textContent='⏳ Cargando Dreamcast… (un juego grande tarda)';let boot=null,flash=null;try{boot=await idbGet('dc_boot');flash=await idbGet('dc_flash')}catch(x){}if(!boot)return ask();
 const name=rom.rom||rom.fname||'game.chd';let game=new File([rom.data?dataBytes(rom.data):await getFile(rom)],name);if(/\.zip$/i.test(name)){box.textContent='📦 Descomprimiendo el disco…';const d=await iorDisc(game,'Dreamcast');if(!d)throw new Error('El ZIP no contiene un disco (.gdi, .cdi, .chd o .cue)');game=d}window.__dc={game,boot,flash};if(!box.isConnected)return;
 const core=new URL('dc/flycast-wasm.data',location.href).href;try{if(!(await fetch(core,{method:'HEAD'})).ok)throw 0}catch(x){throw new Error('Falta dc/flycast-wasm.data: sube la carpeta dc junto a index.html')}
@@ -2421,9 +2425,9 @@ window.iorControls={open};
 let prev=null,busy=false;idbGet(key).then(b=>{if(!b)return;prev=b;const r=document.createElement('button');r.className='btn';r.textContent='↩ Recuperar partida';r.onclick=async()=>{try{await o.ss.load(new Uint8Array(await prev.arrayBuffer()));toast('Partida recuperada')}catch(_){toast('⚠️ No se pudo recuperar')}};bar.appendChild(r)}).catch(()=>{});
 const save=async()=>{if(busy||!o.isConnected)return;busy=true;try{const st=await o.ss.save();if(st&&st.length)await idbPut(key,new Blob([st]))}catch(_){}busy=false};
 const iv=setInterval(()=>{if(o.isConnected)return save();clearInterval(iv);document.removeEventListener('visibilitychange',vis)},120000),vis=()=>{if(!o.isConnected)return document.removeEventListener('visibilitychange',vis);if(document.hidden)save()};document.addEventListener('visibilitychange',vis)}
-setInterval(()=>{const o=document.getElementById('ov');document.body.classList.toggle('ior-playing',!!o);if(o&&o.ss&&o.gid&&!o.kept&&!o.classList.contains('ior-ejs'))keep(o)},1000)})();
+setInterval(()=>{const o=document.getElementById('ov');document.body.classList.toggle('ior-playing',!!o);if(o&&o.ss&&o.__v3&&!o.querySelector('#v3sv')){const h=o.querySelector('.bar'),ref=o.querySelector('#ovf');if(h&&ref){const b=document.createElement('button');b.className='btn';b.id='v3sv';b.textContent='💾';b.title='Guardar / cargar';h.insertBefore(b,ref)}}if(o&&o.ss&&o.gid&&!o.kept&&!o.classList.contains('ior-ejs'))keep(o)},1000)})();
 </script>
-<style>#ov.ior-clean>:not(iframe):not(canvas):not(.ipad):not(#iorhb):not(.go):not(p):not(:has(iframe,canvas,input)),body.ior-clean>:not(#ov):not(.toast):not(.v3d):not(script):not(style){display:none!important}
+<style>#ov.ior-clean>:not(iframe):not(canvas):not(.ipad):not(#iorhb):not(.go):not(p):not(.v3m):not(.v3d):not(:has(iframe,canvas,input)),body.ior-clean>:not(#ov):not(.toast):not(.v3d):not(script):not(style){display:none!important}
 #iorhb{position:absolute;right:6px;top:45%;z-index:20;width:38px;height:38px;border-radius:50%;border:1px solid #fff8;background:#0008;color:#fff;font-size:18px;opacity:.55}</style>
 <script>
 // Botón 👁: oculta o muestra todos los menús durante el juego (se recuerda)
@@ -2435,5 +2439,20 @@ o.classList.toggle('ior-clean',on);
 // menú propio de EmulatorJS (dentro del marco)
 try{const d=o.querySelector('iframe').contentDocument;let st=d.getElementById('iorclean');if(!st){st=d.createElement('style');st.id='iorclean';d.head.appendChild(st)}const css=on?'.ejs_menu_bar,.ejs_virtualGamepad_open{display:none!important}':'';if(st.textContent!=css)st.textContent=css}catch(_){}}
 setInterval(apply,500)})();
+</script>
+<style>#ov{animation:iorIn .25s ease}body.ior-back>#app{animation:iorIn .35s ease}@keyframes iorIn{from{opacity:0}to{opacity:1}}#app .card{content-visibility:auto;contain-intrinsic-size:auto 260px}</style>
+<script>
+// Salir limpio y carga por partes
+(function(){let was=false,y=0;
+function sync(){const on=!!document.getElementById('ov'),b=document.body;if(on==was)return;was=on;
+if(on){y=scrollY;b.classList.add('ior-playing');b.classList.remove('ior-back');return}
+b.classList.remove('ior-playing','ior-clean');b.style.overflow='';const a=document.getElementById('app');if(a&&!a.children.length)render();b.classList.add('ior-back');setTimeout(()=>b.classList.remove('ior-back'),400);scrollTo(0,y)}
+new MutationObserver(sync).observe(document.body,{childList:true});
+const close=closeGame;closeGame=function(){try{const m=document.querySelector('#ov iframe').contentWindow.EJS_emulator;m.started&&m.gameManager.saveSaveFiles()}catch(_){}
+try{return close.apply(this,arguments)}catch(x){console.warn(x);document.getElementById('ov')?.remove()}};
+const lazy=()=>document.querySelectorAll('#app img:not([loading])').forEach(i=>{i.loading='lazy';i.decoding='async'}),app=document.getElementById('app');if(app){new MutationObserver(lazy).observe(app,{childList:true,subtree:true});lazy()}
+for(const [rel,href] of [['preconnect','https://cdn.emulatorjs.org'],['preconnect','https://cdn.jsdelivr.net'],['prefetch','https://cdn.emulatorjs.org/stable/data/loader.js'],['prefetch','https://cdn.jsdelivr.net/npm/nostalgist@0.14.1'],['prefetch','https://cdn.jsdelivr.net/npm/jsnes@1.2.1/dist/jsnes.min.js']]){const l=document.createElement('link');l.rel=rel;l.href=href;document.head.appendChild(l)}
+// pide al navegador que no borre las partidas y juegos guardados
+navigator.storage?.persist?.().catch(()=>{})})();
 </script>
 </body></html>
