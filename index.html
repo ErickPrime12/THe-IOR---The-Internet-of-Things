@@ -398,17 +398,26 @@ else throw new Error('Compresión de ZIP no soportada (usa ZIP normal)');
 return new File([out],c.name.split('/').pop(),{type:'application/octet-stream'})}
 const ytId=u=>{u=(u||'').trim();if(!u)return null;try{if(!/^https?:/i.test(u))u='https://'+u;const x=new URL(u),h=x.hostname.replace(/^(www|m|music)\./,'');let id=null;if(h=='youtu.be')id=x.pathname.slice(1).split('/')[0];else if(h=='youtube.com'||h=='youtube-nocookie.com'){if(x.pathname=='/watch')id=x.searchParams.get('v');else{const mm=x.pathname.match(/^\/(?:embed|shorts|live|v)\/([^/?]+)/);id=mm&&mm[1]}}return id&&/^[\w-]{11}$/.test(id)?id:null}catch(_){return null}};
 const ytFrame=id=>`<iframe id="yf" class="frame" src="https://www.youtube-nocookie.com/embed/${id}?rel=0&playsinline=1" title="YouTube" allow="accelerometer; autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
-// ---- archivos grandes en la nube compartida: se suben y bajan en partes de 20 MB
-const cloudBig=async f=>{if(!GHMODE||!AS||f.size<=35e6)return cloudUp(f);const P=20*1024*1024,n=Math.ceil(f.size/P),done=[],base=GH.url.replace(/\/$/,'')+'/storage/v1/object/public/'+GH.bucket+'/';
-try{for(let i=0;i<n;i++){toast('☁️ Subiendo parte '+(i+1)+' de '+n);const part=f.slice(i*P,(i+1)*P),h=await crypto.subtle.digest('SHA-256',await part.arrayBuffer()),id='p_'+[...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('');
-// si la parte ya está en la nube (subida cortada antes), no se repite
-for(let t=1;;t++){try{const r=await fetch(base+id,{method:'HEAD',cache:'no-store'}).catch(()=>null);done.push(r&&r.ok?{id,url:base+id}:await AS.upload(part,{type:'text/plain',id}));break}catch(x){if(t>=5)throw x;await new Promise(r=>setTimeout(r,2000*t))}}}
-return{url:'iorparts:'+done.map(d=>d.url).join(' '),aid:done.map(d=>d.id).join(',')}}
-catch(x){toast('⚠️ Subida incompleta ('+(x&&x.message||x)+'). Vuelve a publicar el mismo archivo y continuará');return{}}};
-const iorParts=async g=>{const urls=g.url.slice(9).split(' '),out=[],keys=urls.map(u=>'part_'+u.split('/').pop());for(let i=0;i<urls.length;i++){let b=null;try{b=await idbGet(keys[i])}catch(_){}
-if(!b){toast('⬇️ Descargando parte '+(i+1)+' de '+urls.length);for(let t=1;;t++){try{const r=await fetch(urls[i]);if(!r.ok)throw new Error('http '+r.status);b=await r.blob();break}catch(x){if(t>=5)throw x;await new Promise(r=>setTimeout(r,2000*t))}}try{await idbPut(keys[i],b)}catch(_){}}out.push(b)}
-const all=new Blob(out);try{await idbPut(g.id,all);for(const k of keys)await idbDel(k)}catch(_){}return all};
-const getFile=async g=>{try{const b=await idbGet(g.id);if(b)return b}catch(x){}if(!g.url)throw new Error('no file');if(g.url.startsWith('iorparts:'))return iorParts(g);const r=await fetch(g.url);if(!r.ok)throw new Error('http');return g.b64?fromB64(await r.text()):r.blob()};
+// ---- barra de progreso + transferencias de 3 partes a la vez
+function iorProg(title,total){const d=document.createElement('div');d.id='iorprog';d.style.cssText='position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(92vw,420px);z-index:99999;background:#000d;color:#fff;border-radius:12px;padding:10px 14px;font:600 13px sans-serif;transition:opacity .4s';
+d.innerHTML='<div></div><progress max="100" value="0" style="width:100%"></progress><div></div>';d.firstChild.textContent=title;document.body.appendChild(d);
+const bar=d.children[1],txt=d.children[2],t0=Date.now();let done=0,net=0,last=0;
+return{add(n,cached){done+=n;if(!cached)net+=n;const now=Date.now();if(now-last<200&&done<total)return;last=now;const pc=total?Math.min(100,done/total*100):0;if(total)bar.value=pc;else bar.removeAttribute('value');txt.textContent=(total?Math.floor(pc)+'% · ':'')+fmt(done)+(total?' de '+fmt(total):'')+' · '+fmt(net/Math.max(1,(now-t0)/1000))+'/s'},
+end(m){txt.textContent=m;bar.value=100;setTimeout(()=>{d.style.opacity=0;setTimeout(()=>d.remove(),450)},1200)}}}
+const iorPool=async(n,fn)=>{let i=0,err=null;await Promise.all([0,1,2].map(async()=>{while(i<n&&!err){const k=i++;try{await fn(k)}catch(x){err=x}}}));if(err)throw err};
+const iorRetry=async fn=>{for(let t=1;;t++){try{return await fn()}catch(x){if(t>=5)throw x;await new Promise(r=>setTimeout(r,2000*t))}}};
+async function iorRead(url,onData){const r=await fetch(url);if(!r.ok)throw new Error('http '+r.status);if(!r.body){const b=await r.blob();onData(b.size);return b}const rd=r.body.getReader(),c=[];let got=0;try{for(;;){const{done,value}=await rd.read();if(done)break;c.push(value);got+=value.length;onData(value.length)}}catch(x){onData(-got);throw x}return new Blob(c)}
+const cloudBig=async f=>{if(!GHMODE||!AS||f.size<=6e6)return cloudUp(f);const P=20*1024*1024,n=Math.ceil(f.size/P),done=new Array(n),base=GH.url.replace(/\/$/,'')+'/storage/v1/object/public/'+GH.bucket+'/',bar=iorProg('☁️ Subiendo para todos',f.size);
+try{await iorPool(n,async i=>{const part=f.slice(i*P,(i+1)*P),h=await crypto.subtle.digest('SHA-256',await part.arrayBuffer()),id='p_'+[...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('');
+done[i]=await iorRetry(async()=>{const r=await fetch(base+id,{method:'HEAD',cache:'no-store'}).catch(()=>null);return r&&r.ok?{id,url:base+id}:AS.upload(part,{type:'text/plain',id})});bar.add(part.size)});
+bar.end('✅ Listo: ya lo pueden jugar todos');return{url:'iorparts:'+done.map(d=>d.url).join(' '),aid:done.map(d=>d.id).join(',')}}
+catch(x){bar.end('⚠️ Subida incompleta. Publica el mismo archivo y continuará');toast('⚠️ '+(x&&x.message||x));return{}}};
+const iorBusy={};
+const iorParts=g=>iorBusy[g.url]||(iorBusy[g.url]=(async()=>{const urls=g.url.slice(9).split(' '),out=new Array(urls.length),bar=iorProg('⬇️ Descargando '+(g.title||'juego'),g.size||0);
+try{await iorPool(urls.length,async i=>{const key='part_'+urls[i].split('/').pop();let b=null;try{b=await idbGet(key)}catch(_){}
+if(b){out[i]=b;return bar.add(b.size,true)}b=await iorRetry(()=>iorRead(urls[i],v=>bar.add(v)));out[i]=b;try{await idbPut(key,b)}catch(_){}});
+bar.end('✅ Descargado. Preparando el juego…');return new Blob(out)}catch(x){bar.end('⚠️ Descarga cortada. Vuelve a tocar Jugar y continuará');throw x}finally{delete iorBusy[g.url]}})());
+const getFile=async g=>{try{const b=await idbGet(g.id);if(b)return b}catch(x){}if(!g.url)throw new Error('no file');if(g.url.startsWith('iorparts:'))return iorParts(g);const r=await fetch(g.url);if(!r.ok)throw new Error('http');if(g.b64)return(await fetch('data:application/octet-stream;base64,'+await r.text())).blob();return r.blob()};
 (async()=>{try{if(GH.url&&GH.key){GHMODE=1;DB=sbDB(GH);AS=sbAssets(GH);SH.forEach(sub);ghExtras();toast('☁️ Conectado a la base compartida (GitHub)');return}DB=await claude.use('db');AS=await claude.use('assets');const us=await claude.use('user');UID=us&&us.id?await us.id():null;if(!DB){applyPub();return}SH.forEach(sub);if(UID){acctDoc=DB.collection('data/users/'+UID).doc('acct');acctDoc.onSnapshot(s=>{if(!s.exists){pushAcct();return}try{const r=JSON.parse(s.data().j);let ch=0;r.forEach(u=>{if(!users.some(x=>x.email==u.email)){users.push(u);ch=1}});if(ch)sv('users',users)}catch(x){}},()=>{})}toast('☁️ Guardado en la nube activo');setTimeout(migrateLocal,3500)}catch(x){applyPub()}})();
 // ---- bot de moderación: marca y pregunta a un admin; nunca elimina ni banea solo ----
 const botWhy=x=>{x=String(x||'');if(bad(x))return 'palabra prohibida';if((x.match(/https?:\/\//g)||[]).length>2)return 'posible spam (muchos links)';if(/(.)\1{11,}/.test(x))return 'texto repetitivo';if(x.length>25&&/[A-ZÁÉÍÓÚÑ]{20}/.test(x)&&x===x.toUpperCase())return 'MAYÚSCULAS excesivas';return ''};
@@ -2437,7 +2446,7 @@ const save=async()=>{if(busy||!o.isConnected)return;busy=true;try{const st=await
 const iv=setInterval(()=>{if(o.isConnected)return save();clearInterval(iv);document.removeEventListener('visibilitychange',vis)},120000),vis=()=>{if(!o.isConnected)return document.removeEventListener('visibilitychange',vis);if(document.hidden)save()};document.addEventListener('visibilitychange',vis)}
 setInterval(()=>{const o=document.getElementById('ov');document.body.classList.toggle('ior-playing',!!o);if(o&&o.ss&&o.__v3&&!o.querySelector('#v3sv')){const h=o.querySelector('.bar'),ref=o.querySelector('#ovf');if(h&&ref){const b=document.createElement('button');b.className='btn';b.id='v3sv';b.textContent='💾';b.title='Guardar / cargar';h.insertBefore(b,ref)}}if(o&&o.ss&&o.gid&&!o.kept&&!o.classList.contains('ior-ejs'))keep(o)},1000)})();
 </script>
-<style>#ov.ior-clean>:not(iframe):not(canvas):not(.ipad):not(#iorhb):not(.go):not(p):not(.v3m):not(.v3d):not(:has(iframe,canvas,input)),body.ior-clean>:not(#ov):not(.toast):not(.v3d):not(script):not(style){display:none!important}
+<style>#ov.ior-clean>:not(iframe):not(canvas):not(.ipad):not(#iorhb):not(.go):not(p):not(.v3m):not(.v3d):not(:has(iframe,canvas,input)),body.ior-clean>:not(#ov):not(#iorprog):not(.toast):not(.v3d):not(script):not(style){display:none!important}
 #iorhb{position:absolute;right:6px;top:45%;z-index:20;width:38px;height:38px;border-radius:50%;border:1px solid #fff8;background:#0008;color:#fff;font-size:18px;opacity:.55}</style>
 <script>
 // Botón 👁: oculta o muestra todos los menús durante el juego (se recuerda)
