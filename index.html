@@ -209,8 +209,8 @@ async function playNES(o,u8){await loadJS('https://cdn.jsdelivr.net/npm/jsnes@1.
 const c=document.createElement('canvas');c.width=256;c.height=240;c.style.cssText='flex:1;min-height:0;width:100%;object-fit:contain;image-rendering:pixelated;background:#000';o.appendChild(c);
 const x=c.getContext('2d'),img=x.createImageData(256,240),b32=new Uint32Array(img.data.buffer);
 const ac=new(window.AudioContext||window.webkitAudioContext)(),N=8192,bl=new Float32Array(N),br=new Float32Array(N);let w=0,r=0,run=1,acc=0,last=0;
-const sp=ac.createScriptProcessor(1024,0,2);sp.onaudioprocess=ev=>{const L=ev.outputBuffer.getChannelData(0),R=ev.outputBuffer.getChannelData(1);for(let i=0;i<L.length;i++){if(r!=w){L[i]=bl[r];R[i]=br[r];r=(r+1)&(N-1)}else{L[i]=R[i]=0}}};sp.connect(ac.destination);
-const nes=new jsnes.NES({sampleRate:ac.sampleRate,onFrame:fb=>{for(let i=0;i<61440;i++)b32[i]=0xFF000000|fb[i];x.putImageData(img,0,0)},onAudioSample:(l,rr)=>{bl[w]=l;br[w]=rr;w=(w+1)&(N-1)}});
+const sp=ac.createScriptProcessor(2048,0,2);sp.onaudioprocess=ev=>{const L=ev.outputBuffer.getChannelData(0),R=ev.outputBuffer.getChannelData(1);for(let i=0;i<L.length;i++){if(r!=w){L[i]=bl[r];R[i]=br[r];r=(r+1)&(N-1)}else{L[i]=R[i]=0}}};sp.connect(ac.destination);
+const nes=new jsnes.NES({sampleRate:ac.sampleRate,onFrame:fb=>{for(let i=0;i<61440;i++)b32[i]=0xFF000000|fb[i];x.putImageData(img,0,0)},onAudioSample:(l,rr)=>{if(((w-r)&(N-1))>N-512)return;bl[w]=l;br[w]=rr;w=(w+1)&(N-1)}});
 let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));nes.loadROM(s);o.p2={kind:'nes',label:'NES',ram:{n:10240,read:d=>{try{const m=nes.cpu.mem;for(let i=0;i<2048;i++)d[i]=m[i]|0;for(let i=0;i<8192;i++)d[2048+i]=m[0x6000+i]|0;return true}catch(_){return false}}},map:{U:4,D:5,L:6,R:7,A:0,B:1,E:2,S:3},jump:['A'],hit:['B'],set:(b,v)=>{try{v?nes.buttonDown(2,b):nes.buttonUp(2,b)}catch(_){}}};
 o.ss={save:()=>new TextEncoder().encode(JSON.stringify(nes.toJSON())),load:b=>nes.fromJSON(JSON.parse(new TextDecoder().decode(b)))};const K={ArrowUp:4,ArrowDown:5,ArrowLeft:6,ArrowRight:7,KeyX:0,KeyZ:1,ShiftRight:2,ShiftLeft:2,Enter:3};
 const kd=ev=>{const b=K[ev.code];if(b!=null){ev.preventDefault();ac.resume?.();nes.buttonDown(1,b)}},ku=ev=>{const b=K[ev.code];if(b!=null){ev.preventDefault();nes.buttonUp(1,b)}};
@@ -231,7 +231,7 @@ const g=c.getContext('2d',{alpha:false});let img=null,held=0,touch=0,run=1,raf,a
 const draw=()=>{const w=x.md_width(),h=x.md_height();if(c.width!=w||c.height!=h){c.width=w;c.height=h}if(!img||img.height!=h)img=new ImageData(320,h);img.data.set(new Uint8ClampedArray(x.memory.buffer,x.md_framebuffer(),320*h*4));g.putImageData(img,0,0,0,0,w,h)};
 // audio (ScriptProcessor: no requiere worklet)
 let ac=null,sp=null,pos=0,lst=[0,0],w=0,r=0;const N=16384,bl=new Float32Array(N),br=new Float32Array(N);
-try{ac=new(window.AudioContext||window.webkitAudioContext)();sp=ac.createScriptProcessor(1024,0,2);sp.onaudioprocess=ev=>{const L=ev.outputBuffer.getChannelData(0),R=ev.outputBuffer.getChannelData(1);for(let i=0;i<L.length;i++){if(r!=w){L[i]=bl[r];R[i]=br[r];r=(r+1)%N}else L[i]=R[i]=0}};sp.connect(ac.destination);ac.resume?.()}catch(e){ac=null}
+try{ac=new(window.AudioContext||window.webkitAudioContext)();sp=ac.createScriptProcessor(2048,0,2);sp.onaudioprocess=ev=>{const L=ev.outputBuffer.getChannelData(0),R=ev.outputBuffer.getChannelData(1);for(let i=0;i<L.length;i++){if(r!=w){L[i]=bl[r];R[i]=br[r];r=(r+1)%N}else L[i]=R[i]=0}};sp.connect(ac.destination);ac.resume?.()}catch(e){ac=null}
 const push=()=>{const n=x.md_audio_frames();if(!n||!ac)return;const s=new Int16Array(x.memory.buffer,x.md_audio(),n*2),ra=x.md_audio_rate_x1000()/1000/ac.sampleRate,on=Math.max(0,Math.ceil((n-1-pos)/ra));if((w-r+N)%N>N/2)r=w;let p=pos;for(let i=0;i<on;i++,p+=ra){const k=Math.floor(p),f=p-k,l0=k>=0?s[2*k]:lst[0],r0=k>=0?s[2*k+1]:lst[1];bl[w]=(l0+(s[2*k+2]-l0)*f)/32768;br[w]=(r0+(s[2*k+3]-r0)*f)/32768;w=(w+1)%N}pos=p-n;lst=[s[2*n-2],s[2*n-1]]};
 const pad=()=>{let m=0;for(const p of(navigator.getGamepads?navigator.getGamepads():[])){if(!p)continue;[[0,64],[1,16],[2,32],[3,512],[4,1024],[5,256],[8,2048],[9,128],[12,1],[13,2],[14,4],[15,8]].forEach(([i,b])=>{if(p.buttons[i]&&p.buttons[i].pressed)m|=b});const ax=p.axes[0]||0,ay=p.axes[1]||0;if(ax<-.5)m|=4;if(ax>.5)m|=8;if(ay<-.5)m|=1;if(ay>.5)m|=2;break}return m};
 const kd=ev=>{const b=MDK[ev.code];if(!b)return;ev.preventDefault();ac?.resume?.();held=ev.type=='keydown'?held|b:held&~b};
@@ -247,15 +247,35 @@ if(typeof gd!='function'||typeof gs!='function')return null;
 try{const sz=gs(2)>>>0,pt=gd(2)>>>0;if(!sz||!pt||pt+sz>M.HEAPU8.length)return null;const n=Math.min(sz,131072)&~3;return{n,read:d=>{try{d.set(M.HEAPU8.subarray(pt,pt+d.length));return true}catch(_){return false}}}}catch(_){return null}}
 // N64 y PS1 usan EmulatorJS
 // ---- emuladores: modo rápido, grabación, autoguardado y recuperación
-const iorFast=()=>{try{return localStorage.getItem('ior:fast')!='0'}catch(_){return true}};
+/* ---- Calidad adaptativa: Auto detecta tu equipo; también se puede forzar ---- */
+const IORQS=['auto','perf','bal','high'],IORQN={auto:'🤖 Auto',perf:'⚡ Rendimiento',bal:'⚖️ Equilibrado',high:'💎 Calidad'};
+let __hw=null;
+function iorHW(){if(__hw)return __hw;let cores=navigator.hardwareConcurrency||4,mem=navigator.deviceMemory||4,mob=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(matchMedia&&matchMedia('(pointer:coarse)').matches&&innerWidth<1100),gpu='';
+try{const c=document.createElement('canvas'),g=c.getContext('webgl',{powerPreference:'high-performance'}),d=g&&g.getExtension('WEBGL_debug_renderer_info');gpu=d?String(g.getParameter(d.UNMASKED_RENDERER_WEBGL)):'';const l=g&&g.getExtension('WEBGL_lose_context');l&&l.loseContext()}catch(_){}
+const soft=/SwiftShader|llvmpipe|Software|Basic Render|softpipe/i.test(gpu),weak=soft||/Mali-?[T4G]|Adreno ?\(?TM\)? ?[1-5]\d\d|PowerVR|VideoCore|Intel.*(HD Graphics [1-5]\d\d\d?|GMA)/i.test(gpu),strong=/NVIDIA|GeForce|RTX|GTX|Radeon (RX|Pro|R9)|Apple M|Apple GPU|Arc/i.test(gpu);
+let tier='bal';if(soft||mob&&(cores<=6||mem<=3)||cores<=2||mem<=1)tier='perf';else if(weak&&cores<=4)tier='perf';else if(!mob&&cores>=8&&mem>=8&&strong)tier='high';
+return __hw={cores,mem,mob,gpu,tier}}
+const iorQSet=()=>{try{const v=localStorage.getItem('ior:q');return IORQS.includes(v)?v:'auto'}catch(_){return'auto'}};
+const iorQ=()=>{const s=iorQSet();return s=='auto'?iorHW().tier:s};
+const iorFast=()=>iorQ()=='perf';
+const iorQNext=()=>{const n=IORQS[(IORQS.indexOf(iorQSet())+1)%IORQS.length];try{localStorage.setItem('ior:q',n)}catch(_){}return n};
+const iorQLabel=()=>'Calidad: '+IORQN[iorQSet()]+(iorQSet()=='auto'?' ('+({perf:'rendimiento',bal:'equilibrado',high:'calidad'})[iorHW().tier]+')':'');
+const iorLat=()=>({perf:160,bal:112,high:96})[iorQ()];
+function iorOpts(core){const q=iorQ();
+if(core=='psx')return q=='perf'?{pcsx_rearmed_frameskip_type:'auto',pcsx_rearmed_spu_reverb:'disabled',pcsx_rearmed_spu_interpolation:'off',pcsx_rearmed_neon_enhancement_enable:'disabled'}:{pcsx_rearmed_frameskip_type:q=='bal'?'auto':'disabled',pcsx_rearmed_spu_reverb:'enabled',pcsx_rearmed_spu_interpolation:q=='high'?'cubic':'gaussian',pcsx_rearmed_neon_enhancement_enable:'disabled'};
+if(core=='segaSaturn')return{yabause_frameskip:q=='perf'?'enabled':'disabled'};
+if(core=='n64')return{'mupen64plus-43screensize':({perf:'320x240',bal:'640x480',high:'960x720'})[q],'mupen64plus-FrameDuping':'True'};
+return null}
+function iorDC(){const q=iorQ();return 'reicast_internal_resolution:"'+({perf:'320x240',bal:'640x480',high:'960x720'})[q]+'",reicast_mipmapping:"'+(q=='perf'?'disabled':'enabled')+'",reicast_anisotropic_filtering:"'+({perf:'1',bal:'2',high:'4'})[q]+'",reicast_alpha_sorting:"'+(q=='perf'?'per-strip (fast, least accurate)':'per-triangle (normal)')+'"'}
+
 function iorHead(core){let v=window.__V3IF||'';
-const opt=!iorFast()?null:core=='psx'?{pcsx_rearmed_frameskip_type:'auto',pcsx_rearmed_spu_reverb:'disabled',pcsx_rearmed_spu_interpolation:'off',pcsx_rearmed_neon_enhancement_enable:'disabled'}:core=='segaSaturn'?{yabause_frameskip:'enabled'}:core=='n64'?{'mupen64plus-43screensize':'320x240','mupen64plus-FrameDuping':'True'}:null;
+const opt=iorOpts(core);
 return v+(opt?'<script>EJS_defaultOptions='+JSON.stringify(opt)+'<\/script>':'')+'<script>(function(){var f=function(m){if(/Aborted|RuntimeError|memory access|out of memory|unreachable/i.test(String(m)))parent.postMessage({iorCrash:1},"*")};addEventListener("error",function(e){f(e.message)});addEventListener("unhandledrejection",function(e){f(e.reason)})})()<\/script>'}
 function iorKeep(o,f,id){const key='auto_'+id,bar=document.createElement('div');bar.style.cssText='display:flex;gap:6px;flex-wrap:wrap;padding:4px';o.insertBefore(bar,f);
 const mk=(txt,fn)=>{const b=document.createElement('button');b.className='btn';b.textContent=txt;b.onclick=fn;bar.appendChild(b);return b},em=()=>{const m=f.contentWindow&&f.contentWindow.EJS_emulator;return m&&m.started&&m.gameManager};
 let prev=null,busy=false;
 idbGet(key).then(b=>{if(!b)return;prev=b;mk('↩ Recuperar partida',async()=>{const g=em();if(!g)return toast('Primero inicia el juego');try{g.loadState(new Uint8Array(await prev.arrayBuffer()));toast('Partida recuperada')}catch(x){toast('⚠️ No se pudo recuperar')}})}).catch(()=>{});
-const fb=mk('',()=>{try{localStorage.setItem('ior:fast',iorFast()?'0':'1')}catch(_){}label();toast('Se aplica al volver a abrir el juego')}),label=()=>fb.textContent='⚡ Modo rápido: '+(iorFast()?'sí':'no');label();
+const fb=mk('',()=>{try{iorQNext()}catch(_){}label();toast('Se aplica al volver a abrir el juego')}),label=()=>fb.textContent=iorQLabel();label();
 const save=async()=>{const g=em();if(!g||busy)return;busy=true;try{const st=g.getState();if(st&&st.length)await idbPut(key,new Blob([st]))}catch(_){}busy=false};
 const iv=setInterval(save,120000),vis=()=>{if(document.hidden)save()},leave=ev=>{ev.preventDefault();ev.returnValue=''};
 let crashed=false;const msg=ev=>{if(crashed||ev.source!==f.contentWindow||!ev.data||!ev.data.iorCrash)return;crashed=true;clearInterval(iv);o.noclean=1;toast('⚠️ El emulador falló. Reinícialo y usa Recuperar partida');mk('🔄 Reiniciar juego',()=>{const id2=o.gid||id;closeGame();openGame(id2)})};
@@ -278,7 +298,7 @@ const name=rom.rom||rom.fname||'game.chd';let game=new File([rom.data?dataBytes(
 const core=await iorCore();
 const f=document.createElement('iframe');f.style.cssText='flex:1;min-height:0;width:100%;border:0;background:#000';f.allow='autoplay; fullscreen; gamepad';f.allowFullscreen=true;
 const D='https://cdn.emulatorjs.org/stable/data/';
-const cfg='var d=parent.__dc,c='+JSON.stringify(core)+';EJS_player="#g";EJS_core="flycast";EJS_pathtodata="'+D+'";EJS_paths=c?{"flycast-wasm.data":c,"flycast-legacy-wasm.data":c}:{};EJS_gameUrl=new File([d.game],d.game.name);EJS_gameName=d.game.name.replace(/\\.[^.]+$/,"");EJS_disableCue=true;EJS_startOnLoaded=true;EJS_externalFiles={};if(d.boot)EJS_externalFiles["/dc/dc_boot.bin"]=new File([d.boot],"dc_boot.bin");if(d.flash)EJS_externalFiles["/dc/dc_flash.bin"]=new File([d.flash],"dc_flash.bin");EJS_defaultOptions={webgl2Enabled:"enabled",reicast_hle_bios:"'+(boot?"disabled":"enabled")+'",reicast_threaded_rendering:"disabled",reicast_internal_resolution:"'+(iorFast()?"320x240":"640x480")+'",reicast_mipmapping:"disabled",reicast_anisotropic_filtering:"1",reicast_alpha_sorting:"per-strip (fast, least accurate)"};';
+const cfg='var d=parent.__dc,c='+JSON.stringify(core)+';EJS_player="#g";EJS_core="flycast";EJS_pathtodata="'+D+'";EJS_paths=c?{"flycast-wasm.data":c,"flycast-legacy-wasm.data":c}:{};EJS_gameUrl=new File([d.game],d.game.name);EJS_gameName=d.game.name.replace(/\\.[^.]+$/,"");EJS_disableCue=true;EJS_startOnLoaded=true;EJS_externalFiles={};if(d.boot)EJS_externalFiles["/dc/dc_boot.bin"]=new File([d.boot],"dc_boot.bin");if(d.flash)EJS_externalFiles["/dc/dc_flash.bin"]=new File([d.flash],"dc_flash.bin");EJS_defaultOptions={webgl2Enabled:"enabled",reicast_hle_bios:"'+(boot?"disabled":"enabled")+'",reicast_threaded_rendering:"disabled",'+iorDC()+'};';
 f.srcdoc='<!doctype html><meta charset="utf-8">'+iorHead('dc')+'<style>html,body{margin:0;height:100%;background:#000;color:#fff}#g{width:100%;height:100%}</style><div id="g"></div><script>{const P=WebGL2RenderingContext.prototype,g=P.getParameter;P.getParameter=function(p){return p==7939?this.getSupportedExtensions().join(" "):g.call(this,p)}}'+cfg+'<\/script><script src="'+D+'loader.js"><\/script>';
 box.remove();o.appendChild(f);let alt=null;if(!boot){alt=document.createElement('button');alt.className='btn';alt.textContent='¿No arranca? Usar mi BIOS';alt.onclick=()=>{o.stop();o.appendChild(box);ask()};o.insertBefore(alt,f)}o.stop=()=>{f.remove();if(alt)alt.remove();window.__dc=null};iorKeep(o,f,rom.id)}catch(x){box.textContent='⚠️ '+(x&&x.message||x)}};
 const ask=()=>{box.innerHTML='<p>Dreamcast necesita la BIOS de tu propia consola. Se guarda solo en este navegador.</p><label>dc_boot.bin<input type="file" accept=".bin"></label><label>dc_flash.bin (opcional)<input type="file" accept=".bin"></label><button class="btn go">Guardar y jugar</button>';const[a,b]=box.querySelectorAll('input');box.querySelector('button').onclick=async()=>{if(!a.files[0])return toast('Falta dc_boot.bin');try{await idbPut('dc_boot',a.files[0]);if(b.files[0])await idbPut('dc_flash',b.files[0])}catch(x){return toast('⚠️ '+x.message)}start()}};
@@ -287,7 +307,7 @@ async function playRetro(o,rom,core){if(core=='flycast')return playDC(o,rom);if(
 try{await loadNG();const u8=rom.data?dataBytes(rom.data):new Uint8Array(await(await getFile(rom)).arrayBuffer());
 const c=document.createElement('canvas');c.style.cssText='flex:1;min-height:0;width:100%;object-fit:contain;image-rendering:pixelated;background:#000;outline:0';o.appendChild(c);
 if(matchMedia('(pointer:coarse)').matches){o.classList.add('ior-wait');msg.textContent='';const go=document.createElement('button');go.className='btn go';go.textContent='▶ Iniciar juego';go.style.cssText='margin:auto;font-size:1.3rem';o.insertBefore(go,c);await new Promise(r=>go.onclick=r);go.remove();msg.textContent='⏳ Iniciando…'}
-const ng=await Nostalgist.launch({element:c,core,rom:new File([u8],rom.rom||'game.bin'),retroarchConfig:{video_smooth:false,audio_latency:iorFast()?128:64,video_threaded:false,rewind_enable:false,run_ahead_enabled:false,...(/^(mupen64plus_next|flycast)$/.test(core)?{input_player1_analog_dpad_mode:'1'}:{})}});o.p2={kind:'retro',label:({gambatte:'Game Boy',mgba:'Game Boy Advance',snes9x:'SNES',picodrive:'Sega 32X',mednafen_pce_fast:'PC Engine',stella2014:'Atari 2600',prosystem:'Atari 7800',fceumm:'NES',genesis_plus_gx:'Sega',mupen64plus_next:'Nintendo 64',pcsx_rearmed:'PlayStation',yabause:'Sega Saturn',flycast:'Dreamcast'})[core]||core,no2p:/^(gambatte|mgba|mupen64plus_next|pcsx_rearmed|yabause|flycast)$/.test(core),map:{U:'up',D:'down',L:'left',R:'right',A:'a',B:'b',X:'x',Y:'y',E:'select',S:'start'},jump:['B','A'],hit:['Y','X'],...(({stella2014:{jump:['B'],hit:['B']},prosystem:{jump:['B'],hit:['A']},mednafen_pce_fast:{jump:['B','A'],hit:['A','B']}})[core]||{}),set:(b,v)=>{try{const r=v?ng.pressDown({button:b,player:2}):ng.pressUp({button:b,player:2});r&&r.catch&&r.catch(()=>{})}catch(_){}}};
+const ng=await Nostalgist.launch({element:c,core,rom:new File([u8],rom.rom||'game.bin'),retroarchConfig:{video_smooth:false,audio_latency:iorLat(),video_threaded:false,rewind_enable:false,run_ahead_enabled:false,...(/^(mupen64plus_next|flycast)$/.test(core)?{input_player1_analog_dpad_mode:'1'}:{})}});o.p2={kind:'retro',label:({gambatte:'Game Boy',mgba:'Game Boy Advance',snes9x:'SNES',picodrive:'Sega 32X',mednafen_pce_fast:'PC Engine',stella2014:'Atari 2600',prosystem:'Atari 7800',fceumm:'NES',genesis_plus_gx:'Sega',mupen64plus_next:'Nintendo 64',pcsx_rearmed:'PlayStation',yabause:'Sega Saturn',flycast:'Dreamcast'})[core]||core,no2p:/^(gambatte|mgba|mupen64plus_next|pcsx_rearmed|yabause|flycast)$/.test(core),map:{U:'up',D:'down',L:'left',R:'right',A:'a',B:'b',X:'x',Y:'y',E:'select',S:'start'},jump:['B','A'],hit:['Y','X'],...(({stella2014:{jump:['B'],hit:['B']},prosystem:{jump:['B'],hit:['A']},mednafen_pce_fast:{jump:['B','A'],hit:['A','B']}})[core]||{}),set:(b,v)=>{try{const r=v?ng.pressDown({button:b,player:2}):ng.pressUp({button:b,player:2});r&&r.catch&&r.catch(()=>{})}catch(_){}}};
 try{const rr=probeRam(ng);if(rr)o.p2.ram=rr}catch(_){}o.ss={save:async()=>new Uint8Array(await(await ng.saveState()).state.arrayBuffer()),load:async b=>{await ng.loadState(new Blob([b]))}};
 msg.remove();o.classList.remove('ior-wait');o.stop=()=>{try{ng.exit()}catch(x){}};}
 catch(x){msg.innerHTML='⚠️ No se pudo cargar el núcleo '+e(core)+'.<br><small>No se pudo iniciar el emulador. Revisa tu conexión y la consola del navegador. Detalle: '+e(x&&x.message||x)+'</small>'}}
@@ -796,7 +816,7 @@ const state=()=>({r:[...r],alt:[...alt],n:[F,AF2,IX,IY,SP,PC,I,R,IM,iff,iff2,hal
 function load(j){r.set(j.r);alt.set(j.alt);[F,AF2,IX,IY,SP,PC,I,R,IM,iff,iff2,halt,addr,code,buf,stat,lineC]=j.n;ram.set(j.ram);sram.set(j.sram);vram.set(j.vram);reg.set(j.reg);j.map.forEach((v,i)=>map[i]=v);j.psg.forEach((v,i)=>psg[i]=v);j.cram.forEach((v,c)=>{cram[c]=v;pal[c]=0xFF000000|(v>>4&3)*85<<16|(v>>2&3)*85<<8|(v&3)*85})}
 return{frame,fb,ram,pad,psg,state,load,pause:()=>{nmi=1},cpu:()=>({PC,A:r[7],F})}}
 async function playSMS(o,u8){const m=SMS(u8),c=document.createElement('canvas');c.width=256;c.height=192;c.style.cssText='flex:1;min-height:0;width:100%;object-fit:contain;image-rendering:pixelated;background:#000';o.appendChild(c);
-const x=c.getContext('2d'),img=x.createImageData(256,192),b32=new Uint32Array(img.data.buffer),ac=new(window.AudioContext||window.webkitAudioContext)(),sp=ac.createScriptProcessor(1024,0,1),ph=[0,0,0,0];let lf=0x8000,out=1,run=1,acc=0,last=performance.now();
+const x=c.getContext('2d'),img=x.createImageData(256,192),b32=new Uint32Array(img.data.buffer),ac=new(window.AudioContext||window.webkitAudioContext)(),sp=ac.createScriptProcessor(2048,0,1),ph=[0,0,0,0];let lf=0x8000,out=1,run=1,acc=0,last=performance.now();
 sp.onaudioprocess=ev=>{const d=ev.outputBuffer.getChannelData(0),p=m.psg,k=3579545/16/ac.sampleRate;for(let i=0;i<d.length;i++){let s=0;for(let n=0;n<4;n++){const vol=p[n*2+1]<15?.18*Math.pow(10,-p[n*2+1]/10):0,per=n<3?p[n*2]||1:(p[6]&3)==3?(p[4]||1):16<<(p[6]&3);ph[n]+=k;while(ph[n]>=per){ph[n]-=per;if(n<3)out^=1<<n+1;else{out^=16;if(out&16){const b=p[6]&4?(lf^lf>>3)&1:lf&1;lf=lf>>1|b<<15}}}s+=(n<3?(per<6||out>>n+1&1):lf&1)?vol:-vol}d[i]=s}};sp.connect(ac.destination);
 const set=(pl,bit,v)=>{const put=(i,b)=>{m.pad[i]=v?m.pad[i]&~(1<<b):m.pad[i]|1<<b};if(pl==1)put(0,bit);else if(bit<2)put(0,6+bit);else put(1,bit-2)};
 const K={ArrowUp:0,ArrowDown:1,ArrowLeft:2,ArrowRight:3,KeyZ:4,KeyX:5},key=v=>ev=>{const b=K[ev.code];if(b!=null){ev.preventDefault();ac.resume?.();set(1,b,v)}else if(ev.code=='Enter'){if(v&&!ev.repeat)m.pause()}},kd=key(1),ku=key(0);
@@ -2490,6 +2510,22 @@ const lazy=()=>document.querySelectorAll('#app img:not([loading])').forEach(i=>{
 for(const [rel,href] of [['preconnect','https://cdn.emulatorjs.org'],['preconnect','https://cdn.jsdelivr.net'],['prefetch','https://cdn.emulatorjs.org/stable/data/loader.js'],['prefetch','https://cdn.jsdelivr.net/npm/nostalgist@0.14.1'],['prefetch','https://cdn.jsdelivr.net/npm/jsnes@1.2.1/dist/jsnes.min.js']]){const l=document.createElement('link');l.rel=rel;l.href=href;document.head.appendChild(l)}
 // pide al navegador que no borre las partidas y juegos guardados
 navigator.storage?.persist?.().catch(()=>{})})();
+</script>
+<script id="ior-perf">
+/* ===== IOR rendimiento: audio que no se queda trabado y GPU potente en todos los juegos ===== */
+(function(){try{
+function perfShim(fr){try{
+ var A=window.AudioContext,reg=[];
+ if(A&&!A.__ior){var P=new Proxy(A,{construct:function(t,a,nt){var c=Reflect.construct(t,a,nt);c.addEventListener('statechange',function(){if(c.state=='running')c.__ran=1});reg.push(c);return c}});P.__ior=1;window.AudioContext=P;if(window.webkitAudioContext)window.webkitAudioContext=P}
+ function wake(vis){for(var i=0;i<reg.length;i++){var c=reg[i];if(c.state=='closed'){reg.splice(i--,1);continue}if(c.state=='interrupted'||(!vis&&c.state=='suspended'&&!c.__ran)){try{c.resume()}catch(e){}}}}
+ ['pointerdown','keydown','touchstart','click'].forEach(function(t){addEventListener(t,function(){wake(0)},true)});
+ document.addEventListener('visibilitychange',function(){if(!document.hidden)wake(1)});
+ setInterval(function(){if(!document.hidden)wake(1)},1500);
+ if(fr){var gc=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,a){if(/^(experimental-)?webgl2?$/.test(t))a=Object.assign({powerPreference:'high-performance'},a||{});return gc.call(this,t,a)}}
+}catch(e){}}
+perfShim(0);
+if(!String(window.__V3IF||'').includes('__ior'))window.__V3IF=(window.__V3IF||'')+'<script>('+perfShim.toString()+')(1)<\/script>';
+}catch(x){console.warn('ior-perf',x)}})();
 </script>
 <script id="ior-extras">
 /* ===== IOR Extras: archivos para descargar (hasta 2 GB) con título y descripción, moderables por admins ===== */
